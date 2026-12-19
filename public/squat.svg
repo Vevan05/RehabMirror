@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" fill="none">
+  <defs>
+    <linearGradient id="skin" x2=".35" y2="1">
+      <stop stop-color="#ffd3aa"/><stop offset=".52" stop-color="#f6aa83"/><stop offset="1" stop-color="#ce715d"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1=".15" y1="0" x2=".85" y2=".8">
+      <stop stop-color="#a4d8ff"/><stop offset=".35" stop-color="#639cff"/><stop offset="1" stop-color="#2954c5"/>
+    </linearGradient>
+    <linearGradient id="shorts" x2=".5" y2="1">
+      <stop stop-color="#3c527f"/><stop offset="1" stop-color="#1d2c50"/>
+    </linearGradient>
+    <radialGradient id="ground">
+      <stop stop-color="#020a1e" stop-opacity=".8"/><stop offset="1" stop-color="#020a1e" stop-opacity="0"/>
+    </radialGradient>
+    <g id="shoe">
+      <path fill="#e0ebff" d="M-13-17 12-15 10-1l9 12-38 1z"/>
+      <path fill="#5985dd" d="m-13-12 25 2-.5 3-25-2z"/>
+      <path fill="#5985dd" d="M-16 0q10 7 19 0l7-4q3-2 8 4l12 10 17 5q6 2 6 9l-72 1q-2-12 3-25Z"/>
+      <path fill="#324ea0" d="M-15 3q9 3 12 17h-16zM5 15l18-11 4 3-15 9z"/>
+      <path stroke="#f8fbff" stroke-width="2" stroke-linecap="round" d="m16 0-5 4m10-1-5 4m10-1-5 4"/>
+      <path fill="#f2f6ff" d="M-19 18q12-2 31 2t41-1q4 5-3 8-14 4-37 2l-31-1q-4-2-1-10Z"/>
+      <path stroke="#a2bce7" stroke-width="2" d="m-18 25 36 1q22 1 34-3"/>
+    </g>
+    <g id="joint">
+      <circle r="18" fill="#56f8d9" opacity=".18"/>
+      <circle r="11" fill="#193d52" stroke="#52f3d5" stroke-width="2"/>
+      <circle r="6" fill="#69ffe1"/>
+    </g>
+  </defs>
+  <ellipse cx="274" cy="378" rx="147" ry="13" fill="url(#ground)"/>
+  <!-- Far arm and leg -->
+  <path fill="#c97962" d="M251 85q34-4 74 3 43-7 80 2l18-3q11 2 23 10 3 6-7 5l-26-4-86 10-72 2z"/>
+  <path fill="#bc6956" d="m245 210 68 10q23 3 14 27l-34 60-14 36-23-6 17-70 11-19-53 1z"/>
+  <use href="#shoe" x="268" y="343" opacity=".85"/>
+  <path fill="#1b2b50" d="m171 195 105 10-5 52-90-5Z"/>
+  <!-- Near leg -->
+  <path fill="url(#skin)" d="M232 209q22 8 64 15 29 3 20 27l-27 48q-20 37-23 52l-21-7q7-24 8-54 2-15 15-31l-51-3Z"/>
+  <path fill="#bd6558" opacity=".52" d="M221 242q35 1 67 14-13 4-18 25l-18 63-7-1q7-23 8-53 1-14 15-31l-51-3Z"/>
+  <path fill="#ffdec1" opacity=".55" d="M281 226q27-2 30 8-15-5-30-3Z"/>
+  <use href="#shoe" x="255" y="350"/>
+  <!-- Neck and head -->
+  <path fill="url(#skin)" d="m246 85 18-35 23 14-16 39Z"/>
+  <path fill="#af5751" d="m260 66 22 6-7 16q-11-9-15-22Z"/>
+  <path fill="url(#skin)" d="M262 60q-11-31 17-35 27-6 29 18l-1 10 6 11-6 2q-3 20-11 18l-16-5-10-13Z"/>
+  <path fill="#172039" stroke="#526087" stroke-width="1.2" d="M260 65q-7-13-8-23-2-16 13-19 3-8 22-7 17 1 26 10 1 9-9 13-8 3-18-1l-5 17-5 1q-4-8-9-4-3 4 3 11Z"/>
+  <path fill="#34415e" d="M258 37q0-12 11-11 11-12 34 0-19-5-25 6-13-5-20 5Z"/>
+  <path stroke="#572e36" stroke-linecap="round" stroke-width="2" d="m295 50 8 1m-4 4h2"/>
+  <path fill="#412f39" d="M277 64q11 13 21 8l8-2q-1 16-10 15-16-3-19-21Z"/>
+  <!-- Shorts -->
+  <path fill="url(#shorts)" stroke="#516996" d="M160 173q23 9 53 25l49 14-18 55q-22-9-74-12-55-2-28-62Z"/>
+  <path fill="#182749" opacity=".68" d="m148 223 42 11-13-11 70 36-3 8q-22-9-75-12-29-1-33-21Z"/>
+  <path stroke="#7b96c7" stroke-width="2.5" d="M167 190q-33 39-16 56m103-34-17 52"/>
+  <!-- T-shirt -->
+  <path fill="url(#shirt)" d="M246 72q-19-5-40 19l-51 76-12 15q34 21 72 24l4-19q16-34 46-57 26-24 3-35Z"/>
+  <path fill="#244eb5" opacity=".7" d="M217 120q-6 29-46 49l27-7-22 14 30-6-26 19 35 13 5-15q18-34 44-57Z"/>
+  <path stroke="#b3dbff" stroke-width="3" d="M244 73q8 17 27 25M148 177q24 15 60 21"/>
+  <!-- Arm and sleeve -->
+  <path fill="url(#skin)" d="M258 95q42-5 73 4 22-6 42-3l40 6 21-3q8 0 19 5l10 6q3 6-7 4l-21-1-13 4-11-2-74 9q-21 2-33-1l-46 4Z"/>
+  <path fill="#ca705d" opacity=".6" d="M265 117q35 1 57-2l12 3q22-8 53-5l21 2-73 10q-24 1-39-2l-31 3Z"/>
+  <path fill="url(#shirt)" d="M221 107q2-30 36-23l33 7-5 39-42-1q-25-2-22-22Z"/>
+  <path stroke="#b1d7ff" stroke-width="2.5" d="m284 91-5 38"/>
+  <!-- Tracking guide -->
+  <path d="m242 106 87 6 83-4m-170-2-67 110" stroke="white" stroke-width="3" opacity=".85"/>
+  <g fill="white"><circle cx="242" cy="106" r="5"/><circle cx="329" cy="112" r="5"/><circle cx="412" cy="108" r="5"/></g>
+  <path d="m175 216 123 29-43 105" stroke="#5dffdc" stroke-width="4" stroke-linejoin="round"/>
+  <g stroke="#80eddc" stroke-width="1.5" opacity=".85">
+    <path d="M162 216h-44l-21-21H55M311 245h42l21-21h55M242 350h-61l-20-20h-61"/>
+  </g>
+  <use href="#joint" x="175" y="216"/><use href="#joint" x="298" y="245"/><use href="#joint" x="255" y="350"/>
+  <g font-family="Arial, sans-serif" font-weight="600" font-size="16" fill="#e4fffc">
+    <text x="60" y="185">Hip</text><text x="381" y="214">Knee</text><text x="106" y="320">Ankle</text>
+  </g>
+</svg>

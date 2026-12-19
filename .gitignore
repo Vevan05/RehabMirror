@@ -1,0 +1,33 @@
+# Keep project notes and agent instructions local.
+*.md
+!/README.md
+
+# Dependencies and generated output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+/public/mediapipe/
+
+# Test reports
+/playwright-report/
+/test-results/
+
+# Local configuration and credentials
+.env*
+.npmrc
+*.pem
+*.key
+/.aws/
+/.agents/
+/.codex/
+/.vercel/
+
+# Editor files and logs
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db
