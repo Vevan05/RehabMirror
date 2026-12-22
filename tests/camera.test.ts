@@ -100,6 +100,24 @@ describe("camera lifecycle", () => {
     expect(s.onFrame).toHaveBeenCalledTimes(3);
   });
 
+  it("ignores suspended frames in a hidden tab and detects a real stall on return", async () => {
+    const s = session();
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    Object.defineProperty(s.video, "ownerDocument", { value: page });
+    s.start();
+    await vi.advanceTimersByTimeAsync(0);
+    s.worker.onmessage({ data: { type: "ready" } });
+    page.hidden = true;
+    page.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(s.track.stop).not.toHaveBeenCalled();
+    page.hidden = false;
+    page.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(8001);
+    expect(s.track.stop).toHaveBeenCalledOnce();
+    expect(s.publish).toHaveBeenLastCalledWith(expect.objectContaining({ status: "error" }));
+  });
+
   it("closes a bitmap that arrives after stop", async () => {
     const s = session();
     const stop = s.start();

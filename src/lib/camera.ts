@@ -46,6 +46,7 @@ export function openCamera(
     if (stopped) return;
     stopped = true;
     clearTimeout(timeout);
+    video.ownerDocument?.removeEventListener("visibilitychange", watchFrames);
     cancelAnimationFrame(animation);
     worker?.terminate();
     stream?.getTracks().forEach(track => track.stop());
@@ -66,6 +67,12 @@ export function openCamera(
 
   const modelError = "Pose tracking could not start. Check your connection and WebGL support, then try again.";
   const lostCamera = "Camera feed interrupted. Check your webcam and try again.";
+
+  // Hidden tabs suspend animation frames. Restart the stall timeout on return.
+  function watchFrames() {
+    clearTimeout(timeout);
+    if (!stopped && !video.ownerDocument?.hidden) watchdog(8000, lostCamera);
+  }
 
   // Only request another frame once the worker has answered. Never queue stale poses.
   async function sendFrame(now: number) {
@@ -116,7 +123,8 @@ export function openCamera(
         lastUpdate = now;
       }
     }
-    watchdog(8000, lostCamera);
+    if (data.type === "ready") video.ownerDocument?.addEventListener("visibilitychange", watchFrames);
+    watchFrames();
     animation = requestAnimationFrame(sendFrame);
   }
 

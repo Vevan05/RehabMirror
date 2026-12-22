@@ -1,21 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createSquatCounter, type SquatStats } from "../src/lib/exercises/squat";
 import { measureLeg } from "../src/lib/pose/geometry";
-import { assessPose, type PoseFrame, type Side } from "../src/lib/pose/tracking";
+import { assessPose, type Side } from "../src/lib/pose/tracking";
 
-// Equal length thigh and shin. The ankle stays fixed as the knee moves forward.
-function frame(degrees: number, timestamp = 0, side: Side = "left", width = 1280): PoseFrame {
-  const height = 720;
-  const half = degrees * Math.PI / 360;
-  const rise = 0.25 * Math.sin(half);
-  const forward = 0.25 * Math.cos(half) * height / width;
-  const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
-  const hip = side === "left" ? 23 : 24;
-  points[hip] = { x: 0.5, y: 0.85 - 2 * rise, visibility: 1 };
-  points[hip + 2] = { x: 0.5 + forward, y: 0.85 - rise, visibility: 1 };
-  points[hip + 4] = { x: 0.5, y: 0.85, visibility: 1 };
-  return { timestamp, width, height, points, pose: assessPose(points) };
-}
+import { frame } from "./poseFixture";
 
 function trial(step = 50) {
   let time = 0;
@@ -77,7 +65,7 @@ describe("squat counter", () => {
 
   it("ignores a crouched start, unstable standing, partial dips and single-frame noise", () => {
     const { hold } = trial();
-    expect(hold(90, 3000)).toMatchObject({ phase: "waiting", reps: 0, seconds: 0 });
+    expect(hold(90, 3000)).toMatchObject({ phase: "waiting", reps: 0 });
     hold(175, 200);
     hold(90);
     expect(hold(175).reps).toBe(0);
@@ -129,19 +117,13 @@ describe("squat counter", () => {
     },
   );
 
-  it("times from confirmed standing, includes pauses and ignores stale results after reset", () => {
-    const { hold, update, sample } = trial();
-    expect(hold(175, 300).seconds).toBe(0);
-    expect(hold(175, 1000).seconds).toBe(1);
-    const lost = sample(90);
-    lost.pose = assessPose([]);
-    expect(update(lost)?.seconds).toBe(1);
-    expect(hold(90, 1000).seconds).toBe(2);
+  it("ignores stale results after reset and duplicate timestamps", () => {
+    const { sample } = trial();
     const old = sample(175);
     const fresh = createSquatCounter(old.timestamp + 1);
     expect(fresh.update(old)).toBeNull();
     const next = sample(90);
-    expect(fresh.update(next)).toMatchObject({ phase: "waiting", reps: 0, seconds: 0 });
+    expect(fresh.update(next)).toMatchObject({ phase: "waiting", reps: 0 });
     expect(fresh.update(next)).toBeNull();
   });
 });

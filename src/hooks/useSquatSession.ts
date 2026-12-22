@@ -1,39 +1,72 @@
-import { useRef, useState } from "react";
-import { createSquatCounter, emptyStats } from "../lib/exercises/squat";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { drawAngle } from "../lib/pose/draw";
+import { createSquatSession, type SessionView } from "../lib/sessions/squatSession";
 import { useCamera } from "./useCamera";
 
+const initialView = createSquatSession(0).snapshot(0);
+
 export function useSquatSession() {
-  const counter = useRef<ReturnType<typeof createSquatCounter> | null>(null);
-  const [stats, setStats] = useState(emptyStats);
-  const lastDisplay = useRef({ time: 0, stats: emptyStats });
+  const session = useRef<ReturnType<typeof createSquatSession> | null>(null);
+  const [view, setView] = useState(initialView);
+  const lastDisplay = useRef({ time: 0, view: initialView });
+
+  const publish = useCallback((next: SessionView, now: number) => {
+    lastDisplay.current = { time: now, view: next };
+    setView(next);
+  }, []);
+
+  const closeSession = useCallback(() => {
+    const now = performance.now();
+    const current = session.current;
+    if (!current) return;
+    current.finish(now);
+    const final = current.snapshot(now);
+    publish(final.result ? final : initialView, now);
+    session.current = null;
+  }, [publish]);
 
   const camera = useCamera((frame, canvas) => {
-    const result = counter.current?.update(frame);
-    if (!result) return;
-    if (result.angle !== null) {
-      drawAngle(canvas, frame.points[frame.pose.indices[1]], result.angle);
+    const current = session.current;
+    if (!current) return;
+    current.observe(frame);
+    const now = performance.now();
+    const next = current.snapshot(now);
+    if (next.angle !== null && frame.pose.state === "tracking") {
+      drawAngle(canvas, frame.points[frame.pose.indices[1]], next.angle);
     }
-
-    const last = lastDisplay.current;
-    const changed = result.phase !== last.stats.phase || result.seconds !== last.stats.seconds ||
-      (result.angle === null) !== (last.stats.angle === null);
-    if (changed || frame.timestamp - last.time >= 150) {
-      lastDisplay.current = { time: frame.timestamp, stats: result };
-      setStats(result);
-    }
-  });
+    const { time, view: last } = lastDisplay.current;
+    if (next.phase !== last.phase || next.status !== last.status || next.cue !== last.cue ||
+        next.reps !== last.reps || now - time >= 150) publish(next, now);
+  }, closeSession);
 
   function reset() {
-    counter.current = createSquatCounter(performance.now());
-    lastDisplay.current = { time: 0, stats: emptyStats };
-    setStats(emptyStats);
+    session.current = createSquatSession(performance.timeOrigin);
+    publish(initialView, performance.now());
   }
 
-  function start() {
+  function startCamera() {
     reset();
     camera.start();
   }
 
-  return { ...camera, start, reset, stats };
+  const act = useCallback((action: "arm" | "pause") => {
+    const current = session.current;
+    if (!current) return;
+    const now = performance.now();
+    current[action](now);
+    publish(current.snapshot(now), now);
+  }, [publish]);
+
+  useEffect(() => {
+    function onVisibilityChange() {
+      if (document.hidden) act("pause");
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [act]);
+
+  return {
+    ...camera, start: startCamera, view, reset,
+    arm: () => act("arm"), pause: () => act("pause"),
+  };
 }

@@ -18,18 +18,15 @@ export type SquatPhase = "waiting" | "standing" | "descending" | "lowered" | "as
 export type SquatStats = {
   phase: SquatPhase;
   angle: number | null;
-  started: boolean;
   reps: number;
-  seconds: number;
 };
 
-export const emptyStats: SquatStats = { phase: "waiting", angle: null, started: false, reps: 0, seconds: 0 };
+export const emptyStats: SquatStats = { phase: "waiting", angle: null, reps: 0 };
 
 export function createSquatCounter(resetAt = -Infinity) {
   const config = squatSettings;
   let phase: SquatPhase = "waiting";
   let reps = 0;
-  let startedAt: number | null = null;
   let lastTime = -Infinity;
   let side: Side | undefined;
   let angle: number | null = null;
@@ -74,7 +71,6 @@ export function createSquatCounter(resetAt = -Infinity) {
       switch (phase) {
         case "waiting":
           if (held(upright, config.readyMs, now)) {
-            startedAt ??= now;
             phase = "standing";
           }
           break;
@@ -104,11 +100,8 @@ export function createSquatCounter(resetAt = -Infinity) {
       if (phase === "standing" || phase === "lowered") candidateSince = null;
     }
 
-    return {
-      phase, angle, reps, started: startedAt !== null,
-      seconds: startedAt === null ? 0 : Math.floor((now - startedAt) / 1000),
-    };
+    return { phase, angle, reps };
   }
 
-  return { update };
+  return { update, interrupt };
 }

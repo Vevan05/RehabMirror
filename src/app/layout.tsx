@@ -1,8 +1,9 @@
 import "./globals.css";
+import "./welcome.css";
 
 export const metadata = {
-  title: "Bodyweight squat | RehabMirror",
-  description: "Set up your webcam for side-view squat tracking on your device.",
+  title: "RehabMirror | Webcam squat tracker",
+  description: "Count squats with your webcam, see your knee angle and review your sets. Video stays on your device.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

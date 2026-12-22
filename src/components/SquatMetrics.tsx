@@ -1,5 +1,8 @@
 import { RotateCcw } from "lucide-react";
-import type { SquatPhase, SquatStats } from "../lib/exercises/squat";
+import { useRef } from "react";
+import type { SquatPhase } from "../lib/exercises/squat";
+import { formatTime } from "../lib/sessions/result";
+import type { SessionView } from "../lib/sessions/squatSession";
 
 const labels: Record<SquatPhase, string> = {
   waiting: "Waiting",
@@ -9,38 +12,45 @@ const labels: Record<SquatPhase, string> = {
   ascending: "Ascending",
 };
 
-function clock(seconds: number) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
-}
-
 type Props = {
-  stats: SquatStats;
-  live: boolean;
+  view: SessionView;
+  pause: () => void;
   reset: () => void;
 };
 
-export default function SquatMetrics({ stats, live, reset }: Props) {
-  const movement = live ? labels[stats.phase] : stats.started ? "Stopped" : "Ready";
+export default function SquatMetrics({ view, pause, reset }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const movement = view.status === "paused" ? "Paused" : labels[view.phase];
   return (
     <section className="metrics" aria-label="Squat set">
       <dl>
         <div className="rep-count" aria-live="polite" aria-atomic="true">
-          <dt>Reps</dt><dd>{stats.reps}</dd>
+          <dt>Reps</dt><dd>{view.reps}</dd>
         </div>
         <div>
-          <dt>Time</dt><dd>{clock(stats.seconds)}</dd>
+          <dt>Active time</dt><dd>{formatTime(view.activeMs)}</dd>
         </div>
         <div>
-          <dt>Knee angle</dt><dd>{live && stats.angle !== null ? Math.round(stats.angle) + "°" : "—"}</dd>
+          <dt>Knee angle</dt><dd>{view.angle !== null ? Math.round(view.angle) + "°" : "—"}</dd>
         </div>
         <div>
           <dt>Movement</dt><dd>{movement}</dd>
         </div>
       </dl>
-      <button onClick={reset} disabled={!stats.started} aria-label="Reset set" title="Reset reps and time">
+      {view.started && <button onClick={() => { pause(); dialog.current?.showModal(); }}
+        aria-label="Reset set" title="Reset session">
         <RotateCcw size={17} /><span>Reset</span>
-      </button>
+      </button>}
+      <dialog ref={dialog} aria-labelledby="reset-title">
+        <form method="dialog" className="p-6">
+          <h2 id="reset-title">Reset this session?</h2>
+          <p className="mt-3">Resetting clears your reps, time and tracking statistics. Your camera stays on. Cancel to keep this session paused.</p>
+          <div className="flex gap-3 justify-end mt-5">
+            <button>Cancel</button>
+            <button className="discard" type="button" onClick={() => { dialog.current?.close(); reset(); }}>Reset session</button>
+          </div>
+        </form>
+      </dialog>
     </section>
   );
 }

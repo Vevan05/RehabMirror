@@ -1,0 +1,149 @@
+.welcome {
+  --wash: radial-gradient(ellipse at 80% 45%, #d7e6ff 0, transparent 53%),
+    linear-gradient(110deg, #fafcff, #edf4ff);
+  min-height: 100svh;
+  background: white;
+}
+.welcome .wrap { width: min(1160px, 90%); }
+.welcome nav, .hero-actions, .device-note, .welcome .start, .hero-actions .secondary,
+.tracker-preview figcaption, .tracker-preview figcaption span, .tracker-preview dt {
+  display: flex;
+  align-items: center;
+}
+.welcome nav { gap: 32px; font-weight: 600; font-size: 14px; }
+.welcome a:focus-visible { outline: 3px solid #5aa2ff; outline-offset: 4px; }
+.welcome header nav a:not(.start):hover { color: var(--blue); }
+.welcome .start, .hero-actions .secondary {
+  padding: 0 23px;
+  min-height: 52px;
+  gap: 12px;
+  justify-content: center;
+  border-radius: 12px;
+  font-weight: 600;
+  transition: background-color .15s;
+}
+.welcome header .start { padding: 0 20px; min-height: 41px; border-radius: 10px; }
+.intro, .account-page { background: var(--wash); }
+.intro { border-bottom: 1px solid var(--border); }
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1.06fr;
+  gap: 6%;
+  align-items: center;
+  padding-block: clamp(54px, 6vw, 90px);
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #2452ca;
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.eyebrow::before { content: ""; width: 29px; height: 2px; background: var(--blue); }
+.pitch h1 { font-size: clamp(50px, 6.5vw, 84px); letter-spacing: -.064em; line-height: 1.015; margin: 22px 0; }
+.pitch h1 span { color: var(--blue); }
+.lead { max-width: 435px; color: #4a5c76; font-size: clamp(17px, 1.5vw, 19px); line-height: 1.62; }
+.hero-actions { margin-top: 30px; gap: 12px; }
+.hero-actions .secondary { background: white; border-color: #ccd7ea; }
+.hero-actions .secondary:hover { background: #f4f8ff; }
+.device-note { gap: 7px; font-size: 13px; color: var(--muted); margin-top: 18px; }
+.device-note svg { color: #167b69; }
+.tracker-preview {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  color: white;
+  background: radial-gradient(ellipse at 51% 39%, #274c80, #142b50 62%, #0c1e3c);
+  box-shadow: 0 26px 46px -20px #163e8652, 0 5px 12px -6px #0b1c3d38;
+}
+.tracker-preview::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(#c8e0ff0d 1px, transparent 1px), linear-gradient(90deg,#c8e0ff0d 1px,transparent 1px);
+  background-size: 38px 38px;
+  background-position: center;
+}
+.tracker-preview figcaption { justify-content: space-between; margin: 20px 24px 0; font-size: 13px; font-weight: 600; }
+.tracker-preview figcaption span { gap: 9px; }
+.tracker-preview figcaption svg, .tracker-preview dl div:first-child dd { color: #67f9dc; }
+.tracker-preview figcaption span + span { color: #c8d9f3; font-size: 12px; font-weight: 500; }
+.sample-pose { background: url(/squat.svg) 42% center / contain no-repeat; aspect-ratio: 1.62; }
+.tracker-preview dl {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1.25fr;
+  margin: 6px 18px 18px;
+  padding: 15px 0;
+  background: #081931ab;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  text-align: center;
+}
+.tracker-preview dl div + div { border-left: 1px solid #ffffff2b; }
+.tracker-preview dt { gap: 6px; justify-content: center; color: #cfddf6; font-size: 13px; }
+.tracker-preview dt svg { width: 15px; height: 15px; }
+.tracker-preview dd { font-size: clamp(23px, 2.4vw, 31px); font-weight: 650; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.steps { padding-block: clamp(40px, 4vw, 64px) 70px; }
+.steps h2 { font-size: clamp(28px, 2.4vw, 34px); letter-spacing: -.045em; }
+.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4%; margin-top: 30px; }
+.steps li { display: flex; gap: 16px; }
+.steps .step-icon { flex: none; width: 46px; height: 46px; border-radius: 14px; }
+.steps h3 { font-size: 18px; letter-spacing: -.025em; }
+.steps p { margin-top: 6px; color: var(--muted); line-height: 1.6; }
+.account-page main { display: grid; justify-items: center; padding-block: clamp(40px, 10vh, 120px); }
+.auth-card {
+  width: min(452px, 100%);
+  min-width: 0;
+  padding: clamp(22px, 4vw, 36px);
+  box-shadow: 0 14px 48px -16px #122a5b29;
+  overflow-wrap: anywhere;
+}
+.auth-card nav { background: #eff3fa; border-radius: 12px; gap: 4px; padding: 4px; margin-bottom: 28px; }
+.auth-card nav a { flex: 1; text-align: center; border-radius: 9px; padding: 10px; color: #55647d; }
+.auth-card nav a[aria-current] { background: white; color: #2452ca; box-shadow: 0 2px 5px #102e621a; }
+.auth-card h1 { font-size: clamp(26px, 5vw, 32px); margin-bottom: 12px; }
+.auth-card p { line-height: 1.65; font-size: 15px; }
+.auth-card > .start { margin-top: 24px; }
+.auth-card .account-form { gap: 22px; }
+.auth-card .error { color: #9a321c; border-radius: 10px; }
+.account-form button:disabled { opacity: .65; cursor: wait; }
+.email-input { position: relative; display: block; }
+.email-input svg { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.email-input input { padding-left: 42px; }
+@media (max-width: 940px) {
+  .hero { gap: 4%; }
+  .hero-actions a { font-size: 14px; }
+  .hero-actions .start, .hero-actions .secondary { padding-inline: 15px; }
+  .steps li { flex-direction: column; }
+}
+@media (max-width: 800px) {
+  .welcome .wrap { width: min(91%, 560px); }
+  .welcome header nav { gap: 16px; }
+  .welcome header nav a:first-child { display: none; }
+  .hero, .steps ol { grid-template-columns: 1fr; gap: 32px; }
+  .hero { padding-block: 42px; }
+  .pitch h1 { font-size: clamp(44px, 11vw, 68px); margin-block: 16px; }
+  .steps li { flex-direction: row; }
+  .sample-pose { aspect-ratio: 1.45; }
+}
+@media (max-width: 520px) {
+  .welcome header nav { gap: 12px; font-size: 13px; }
+  .welcome header .start { padding-inline: 12px; min-height: 38px; }
+  .welcome .brand { font-size: 18px; }
+  .welcome .logo { width: 30px; height: 30px; }
+  .tracker-preview { border-radius: 20px; }
+  .tracker-preview dl { margin: 6px 10px 10px; padding-block: 12px; }
+  .tracker-preview dt { font-size: 12px; }
+  .tracker-preview dt svg { display: none; }
+  .tracker-preview figcaption { margin: 16px 16px 0; }
+  .auth-card .account-link { white-space: normal; }
+}
+@media (max-width: 365px) {
+  .hero-actions { flex-direction: column; align-items: stretch; }
+  .welcome header nav .start { display: none; }
+}

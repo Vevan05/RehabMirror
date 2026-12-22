@@ -1,12 +1,18 @@
 "use client";
 
 import {
-  Activity, AlertCircle, Camera, CircleHelp, FlipHorizontal2, Focus, LoaderCircle,
-  Maximize, Minimize, ScanLine, ShieldCheck, Sun, UserRound, Video, VideoOff, X,
+  Activity, AlertCircle, Camera, CircleHelp, CircleCheck, Focus, LoaderCircle,
+  Maximize, Minimize, ScanLine, ShieldCheck, Sun, UserRound, X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import Brand from "./Brand";
+import { useAccount } from "../hooks/useAccount";
+import { ParticipantAccount, SaveSession } from "./ParticipantAccount";
 import { useSquatSession } from "../hooks/useSquatSession";
 import { squatSettings } from "../lib/exercises/squat";
+import SessionControls from "./SessionControls";
+import SessionSummary, { SessionDetails } from "./SessionSummary";
+import type { SessionView } from "../lib/sessions/squatSession";
 import SquatMetrics from "./SquatMetrics";
 import { joints, threshold, type Assessment } from "../lib/pose/tracking";
 
@@ -20,8 +26,8 @@ function SetupGuide() {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button className="help flex items-center gap-2" onClick={() => dialog.current?.showModal()}>
-        <CircleHelp size={18} /> Setup help
+      <button className="help setup-help flex items-center gap-2" aria-label="Setup help" onClick={() => dialog.current?.showModal()}>
+        <CircleHelp size={18} /><span>Setup help</span>
       </button>
       <dialog ref={dialog} aria-labelledby="guide-title" onClick={event => {
         if (event.target === dialog.current) dialog.current.close();
@@ -36,12 +42,12 @@ function SetupGuide() {
           <h3 className="flex items-center gap-2"><Sun size={18} /> Improve visibility</h3>
           <p>Use even lighting and a clear background. Make sure your hip, knee and ankle stay visible on the same side throughout the squat.</p>
           <h3>How does a rep count?</h3>
-          <p>Stand still to start the timer. The counter looks for the hip to drop and the knee angle to reach {squatSettings.lowered}° or less, then counts on return to {squatSettings.upright}° or more. These are experimental detection settings. If tracking breaks, stand still again to resume.</p>
-          <p className="mt-2">Time includes pauses. Reset clears reps and time. Stop keeps both visible until you reset or restart the camera.</p>
+          <p>Select Start session, step back and stand sideways. Time starts once you are upright in frame. The counter looks for the hip to drop and the knee angle to reach {squatSettings.lowered}° or less, then counts on return to {squatSettings.upright}° or more. These are experimental detection settings. If tracking breaks, stand still again to resume.</p>
+          <p className="mt-2">Pause freezes the count and timer while the camera stays on. Finish session turns off the camera and shows your results. Reset discards the session after confirmation.</p>
           <h3>What does confidence mean?</h3>
           <p>The score shows the lowest visibility estimate among the three joints on the selected leg. A green indicator means that joint is in frame with at least {threshold * 100}% visibility. This measures tracking quality only.</p>
           <h3>What happens to my video?</h3>
-          <p>Your browser processes the video locally. RehabMirror does not record or upload it. Stop the camera when you’re finished.</p>
+          <p>Your browser processes the video locally. RehabMirror does not record or upload it. Saving a session sends only the summary measurements and timestamps to your account. Stop the camera when you’re finished.</p>
         </div>
       </dialog>
     </>
@@ -81,8 +87,29 @@ function TrackingPanel({ pose }: { pose?: Assessment }) {
   );
 }
 
+function sessionHint(view: SessionView) {
+  if (view.status === "paused") return "Session paused · Camera still on";
+  if (view.cue) return view.cue;
+  if (view.status === "setup") return "In view · Select Start session when ready";
+  if (view.status === "readying") return "Stand upright and hold still to start";
+  if (view.phase === "waiting") return "Stand upright to resume counting";
+  return null;
+}
+
+function RepNotice({ reps }: { reps: number }) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timeout = setTimeout(() => setVisible(false), 1200);
+    return () => clearTimeout(timeout);
+  }, []);
+  return visible ? <span className="rep-notice" aria-hidden="true">
+    <CircleCheck size={20} /> Rep {reps} complete
+  </span> : null;
+}
+
 export default function ExerciseSetup() {
-  const { state, start, stop, video, canvas, stats, reset } = useSquatSession();
+  const { state, start, stop, video, canvas, view, reset, arm, pause } = useSquatSession();
+  const account = useAccount();
   const [overlay, setOverlay] = useState(true);
   const [mirror, setMirror] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -91,98 +118,112 @@ export default function ExerciseSetup() {
   const pending = state.status === "requesting";
   const loading = state.status === "loading";
   const hint = pending ? "Allow camera access in your browser" : loading ? "Loading pose tracker…"
-    : pose?.state === "missing" ? "Step into view, head to toe"
-    : pose?.state === "partial" ? "Keep your hip, knee and ankle in view"
-    : pose && stats.phase === "waiting" ? (stats.started ? "Stand upright to resume counting" : "Stand upright and hold still to begin") : null;
+    : pose ? sessionHint(view) : null;
+  const inSession = view.status !== "setup";
+  const step = view.result ? 2 : inSession ? 1 : 0;
+  const showExpanded = expanded && !view.result;
 
   useEffect(() => {
     if (!expanded) return;
     const exit = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setExpanded(false);
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) setExpanded(false);
     };
     window.addEventListener("keydown", exit);
     return () => window.removeEventListener("keydown", exit);
   }, [expanded]);
 
   return (
-    <div className={expanded ? "expanded" : undefined}>
+    <div className={showExpanded ? "expanded" : undefined}>
       <header>
         <div className="wrap flex justify-between items-center">
-          <div className="brand flex items-center gap-2.5">
-            <span className="logo"><Activity size={25} strokeWidth={2.7} /></span>RehabMirror
+          <Brand homeLink={idle && !view.result} />
+          <ol className="progress" aria-label="Session steps">
+            {["Setup", "Session", "Summary"].map((name, index) => (
+              <li key={name} aria-current={step === index ? "step" : undefined}>
+                <span>{index + 1}</span>{name}
+              </li>
+            ))}
+          </ol>
+          <div className="header-actions">
+            {(!inSession || view.result) && <ParticipantAccount controls={account} />}
+            <SetupGuide />
           </div>
-          <SetupGuide />
         </div>
       </header>
-      <main className="wrap">
-        <div className="heading flex items-center flex-wrap gap-x-4 gap-y-2">
-          <h1>Bodyweight squat</h1>
-          <span className="badge flex items-center gap-1.5"><ScanLine size={16} /> Side view</span>
-        </div>
-        <div className="workspace">
-          <div className="viewer">
-            <section aria-label="Camera preview" className="preview">
-              <div className="stage">
-                <video ref={video} className={mirror ? "reflect" : ""} muted playsInline aria-label="Your webcam" />
-                <canvas ref={canvas} className={mirror ? "reflect" : ""} hidden={!overlay} aria-hidden="true" />
-                {idle && <div className="guide" role="img" aria-label="Example side view of a squat with the hip, knee and ankle highlighted" />}
-                <div className="stage-top flex items-center justify-between">
-                  <span className="camera-state flex items-center gap-2" role="status">
-                    <span className={idle || pending ? "dot" : "dot good"} />
-                    {idle ? "Camera off" : pending ? "Requesting access" : "Camera on"}
-                  </span>
-                  <button aria-label={expanded ? "Exit expanded view" : "Expand view"} className="icon-button"
-                    onClick={() => setExpanded(!expanded)}>
-                    {expanded ? <Minimize size={19} /> : <Maximize size={19} />}
-                  </button>
-                </div>
-                {idle && <span className="example">Example pose</span>}
-                {hint && <div className="hint flex items-center gap-2" role="status">
-                  {(pending || loading) && <LoaderCircle size={18} className="motion-safe:animate-spin shrink-0" />}
-                  {hint}
-                </div>}
-              </div>
-              {state.status === "error" && (
-                <p role="alert" className="error flex gap-2"><AlertCircle size={19} className="shrink-0" />{state.message}</p>
-              )}
-              <SquatMetrics stats={stats} live={!!pose} reset={reset} />
-              <div className="controls flex items-center justify-between">
-                <button className="start flex gap-2.5 items-center justify-center" onClick={idle ? start : stop}>
-                  {idle ? <Video size={20} /> : <VideoOff size={20} />}
-                  {state.status === "error" ? "Try again" : idle ? "Start camera" : pending ? "Cancel" : "Stop camera"}
-                </button>
-                <div className="flex items-center gap-5">
-                  <button role="switch" aria-checked={overlay} className="toggle flex items-center gap-3"
-                    onClick={() => setOverlay(!overlay)}>
-                    Pose overlay <span className="switch" />
-                  </button>
-                  <button aria-label="Mirror video" aria-pressed={mirror} title="Mirror video"
-                    className="mirror" onClick={() => setMirror(!mirror)}>
-                    <FlipHorizontal2 size={20} />
-                  </button>
-                </div>
-              </div>
-            </section>
-            <p className="privacy flex items-center justify-center gap-2">
-              <ShieldCheck size={17} className="shrink-0" /> Video stays on your device
-            </p>
+      {view.result ? (
+        <SessionSummary result={view.result} error={state.status === "error" ? state.message : undefined}
+          again={() => { setExpanded(false); stop(); reset(); }}>
+          <SaveSession key={view.result.startedAt} result={view.result} controls={account} />
+        </SessionSummary>
+      ) : (
+        <main className="wrap">
+          <div className="heading flex items-center flex-wrap gap-x-4 gap-y-2">
+            <h1>Bodyweight squat</h1>
+            <span className="badge flex items-center gap-1.5"><ScanLine size={16} /> Side view</span>
           </div>
-          <aside>
-            <section className="panel instructions">
-              <h2>Camera setup</h2>
-              <ol>
-                {steps.map(({ icon: Icon, title, text }) => (
-                  <li key={title} className="flex items-start gap-3.5">
-                    <span className="step-icon shrink-0"><Icon size={21} /></span>
-                    <div><h3>{title}</h3><p>{text}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-            <TrackingPanel pose={pose} />
-          </aside>
-        </div>
-      </main>
+          <div className="workspace">
+            <div className="viewer">
+              <section aria-label="Camera preview" className="preview">
+                <div className="stage">
+                  <video ref={video} className={mirror ? "reflect" : ""} muted playsInline aria-label="Your webcam" />
+                  <canvas ref={canvas} className={mirror ? "reflect" : ""} hidden={!overlay} aria-hidden="true" />
+                  {idle && <div className="guide" role="img" aria-label="Example side view of a squat with the hip, knee and ankle highlighted" />}
+                  <div className="stage-top flex items-center justify-between">
+                    <span className="camera-state flex items-center gap-2" role="status">
+                      <span className={idle || pending ? "dot" : "dot good"} />
+                      {idle ? "Camera off" : pending ? "Requesting access"
+                        : view.status === "active" ? "In session" : view.status === "paused" ? "Paused" : "Camera on"}
+                    </span>
+                    <button aria-label={expanded ? "Exit expanded view" : "Expand view"} className="icon-button"
+                      onClick={() => setExpanded(!expanded)}>
+                      {expanded ? <Minimize size={19} /> : <Maximize size={19} />}
+                    </button>
+                  </div>
+                  {idle && <span className="example">Example pose</span>}
+                  {view.reps > 0 && <RepNotice key={view.reps} reps={view.reps} />}
+                  {hint && <div className="hint flex items-center gap-2" role="status">
+                    {(pending || loading) && <LoaderCircle size={18} className="motion-safe:animate-spin shrink-0" />}
+                    {hint}
+                  </div>}
+                </div>
+                {state.status === "error" && (
+                  <p role="alert" className="error flex gap-2"><AlertCircle size={19} className="shrink-0" />{state.message}</p>
+                )}
+                {inSession && <SquatMetrics view={view} pause={pause} reset={reset} />}
+                <SessionControls camera={state.status} view={view} start={start} stop={stop} arm={arm} pause={pause}
+                  mirror={mirror} overlay={overlay} toggleMirror={() => setMirror(!mirror)}
+                  toggleOverlay={() => setOverlay(!overlay)} />
+              </section>
+              <p className="privacy flex items-center justify-center gap-2">
+                <ShieldCheck size={17} className="shrink-0" /> Video stays on your device
+              </p>
+            </div>
+            <aside>
+              {view.started ? (
+                <section className="panel live-details">
+                  <h2>Session details</h2>
+                  <SessionDetails data={view} />
+                  <p>{view.status === "paused" ? "Resume when ready. Stand upright again to restart timing."
+                    : "Finish the session to turn off your camera and review the set."}</p>
+                </section>
+              ) : (
+                <section className="panel instructions">
+                  <h2>Camera setup</h2>
+                  <ol>
+                    {steps.map(({ icon: Icon, title, text }) => (
+                      <li key={title} className="flex items-start gap-3.5">
+                        <span className="step-icon shrink-0"><Icon size={21} /></span>
+                        <div><h3>{title}</h3><p>{text}</p></div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              <TrackingPanel pose={pose} />
+            </aside>
+          </div>
+        </main>
+      )}
     </div>
   );
 }
