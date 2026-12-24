@@ -194,7 +194,7 @@ dialog h3 { margin: 18px 0 5px; }
 .details svg { color: #5073c7; }
 .details dd { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .live-details p { background: #f4f7fc; padding: 12px; border-radius: 10px; }
-.summary { max-width: 570px; margin: clamp(22px, 6vh, 60px) auto; }
+.summary { max-width: 630px; margin: clamp(22px, 6vh, 60px) auto; }
 .summary .panel { padding: clamp(20px, 4vw, 36px); }
 .summary-head { gap: 15px; }
 .summary-head h1 { font-size: clamp(24px, 4vw, 30px); letter-spacing: -.035em; outline: none; }
@@ -227,7 +227,7 @@ dialog h3 { margin: 18px 0 5px; }
   .expanded .controls > * { width: auto; }
 }
 
-.header-actions, .account-user, .saved-session summary, .save-button {
+.header-actions, .account-user, .saved-session > summary, .save-button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -253,11 +253,11 @@ dialog h3 { margin: 18px 0 5px; }
 .account-link { color: #2452ca; font-weight: 600; white-space: nowrap; font-size: 14px; }
 .account-link:hover { text-decoration: underline; }
 .saved-session { border-top: 1px solid var(--border); }
-.saved-session summary { cursor: pointer; padding: 14px 0; font-size: 14px; }
-.saved-session summary::-webkit-details-marker { display: none; }
+.saved-session > summary { cursor: pointer; padding: 14px 0; font-size: 14px; }
+.saved-session > summary::-webkit-details-marker { display: none; }
 .saved-session time { display: block; font-size: 12px; color: var(--muted); }
-.saved-session summary span { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.saved-session[open] summary svg { transform: rotate(180deg); }
+.saved-session > summary span { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.saved-session[open] > summary svg { transform: rotate(180deg); }
 .saved-session .details { margin-top: 0; background: #f6f8fc; border-radius: 10px; padding: 0 12px; }
 .save-account { margin-bottom: 8px; }
 .save-button { min-height: 46px; width: 100%; justify-content: center; border-radius: 12px; margin-bottom: 12px; background: #eaf0ff; color: #214cbf; font-weight: 600; }
@@ -271,5 +271,19 @@ dialog h3 { margin: 18px 0 5px; }
   .setup-help span { display: none; }
   .header-actions { gap: 13px; }
   .account-dialog > div { padding: 16px; }
-  .saved-session summary { font-size: 13px; gap: 6px; }
+  .saved-session > summary { font-size: 13px; gap: 6px; }
 }
+
+.assigned-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  background: #e4edff;
+  color: #244cad;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.expanded .assigned-banner { display: none; }

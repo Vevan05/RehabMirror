@@ -1,8 +1,11 @@
+import type { Measurements } from "../analysis/record";
+
 export type ExerciseId = "bodyweight-squat";
 
-// Only aggregate measurements and timestamps leave the session controller.
+// Numeric summaries only. Older sessions have no rep measurements.
 export type SessionResult = Readonly<{
   exerciseId: ExerciseId;
+  measurements?: Measurements;
   startedAt: string;
   endedAt: string;
   activeMs: number;

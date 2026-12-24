@@ -1,4 +1,7 @@
+import { readMeasurements } from "../analysis/validate";
 import type { SessionResult } from "./result";
+
+export const sessionFields = "id,exercise_id,started_at,ended_at,active_ms,reps,interruptions,average_confidence,measurements";
 
 export type SavedSession = SessionResult & { id: string };
 
@@ -11,11 +14,11 @@ function timestamp(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 
-// Only these aggregate values can cross the persistence boundary.
+// Only validated numeric summaries and timestamps can cross the persistence boundary.
 // Participant identity comes from the database and pace is derived on read.
 export function toSessionRow(input: unknown) {
   if (!input || typeof input !== "object") return null;
-  const { exerciseId, startedAt, endedAt, activeMs, reps, interruptions, averageConfidence } =
+  const { exerciseId, startedAt, endedAt, activeMs, reps, interruptions, averageConfidence, measurements } =
     input as Record<string, unknown>;
   if (exerciseId !== "bodyweight-squat" || !timestamp(startedAt) || !timestamp(endedAt) ||
       !count(activeMs) || !count(reps) || !count(interruptions)) return null;
@@ -23,7 +26,10 @@ export function toSessionRow(input: unknown) {
   if (duration < 0 || activeMs > duration + 1) return null;
   if (averageConfidence !== null && !(typeof averageConfidence === "number" &&
       averageConfidence >= 0 && averageConfidence <= 1)) return null;
+  const clean = readMeasurements(measurements, reps, activeMs);
+  if (measurements !== undefined && !clean) return null;
   return {
+    ...(clean ? { measurements: clean } : {}),
     exercise_id: exerciseId, started_at: startedAt, ended_at: endedAt,
     active_ms: activeMs, reps, interruptions, average_confidence: averageConfidence,
   } as const;
@@ -32,7 +38,9 @@ export function toSessionRow(input: unknown) {
 type SessionRow = NonNullable<ReturnType<typeof toSessionRow>> & { id: string };
 
 export function fromSessionRow(row: SessionRow): SavedSession {
+  const measurements = readMeasurements(row.measurements, row.reps, row.active_ms);
   return {
+    ...(measurements ? { measurements } : {}),
     id: row.id, exerciseId: row.exercise_id, startedAt: row.started_at, endedAt: row.ended_at,
     activeMs: row.active_ms, reps: row.reps, interruptions: row.interruptions,
     averageConfidence: row.average_confidence,

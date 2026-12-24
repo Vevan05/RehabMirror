@@ -6,6 +6,7 @@
   "scripts": {
     "assets": "node scripts/prepare-pose.mjs",
     "supabase:setup": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs --setup",
+    "supabase:gmail": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs --gmail",
     "supabase:check": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs",
     "predev": "npm run assets",
     "dev": "next dev",

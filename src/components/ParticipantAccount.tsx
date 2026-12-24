@@ -1,3 +1,5 @@
+import SessionInsights from "./SessionInsights";
+import type { AssignedSet } from "../lib/assignments";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, ChevronDown, CircleCheck, History, UserRound, X } from "lucide-react";
 import {
@@ -24,7 +26,7 @@ function InlineAuth({ controls }: { controls: AccountControls }) {
   );
 }
 
-type HistoryPage = { sessions: SavedSession[]; more: boolean };
+type HistoryPage = { sessions: SavedSession[]; previous?: SavedSession | null; more: boolean };
 
 function HistoryList({ user, controls }: { user: Participant; controls: AccountControls }) {
   const [page, setPage] = useState(0);
@@ -74,7 +76,7 @@ function HistoryList({ user, controls }: { user: Participant; controls: AccountC
       {error && <p role="alert" className="error">{error} <button onClick={() => load(page)}>Retry</button></p>}
       {!history && !error && <p role="status">Loading history…</p>}
       {history?.sessions.length === 0 && <p>No saved sessions yet. Choose Save session after a set to add it here.</p>}
-      {history?.sessions.map(entry => (
+      {history?.sessions.map((entry, index) => (
         <details className="saved-session" key={entry.id}>
           <summary>
             <div>
@@ -86,6 +88,7 @@ function HistoryList({ user, controls }: { user: Participant; controls: AccountC
             <span>{entry.reps} reps · {formatTime(entry.activeMs)}</span>
             <ChevronDown size={16} />
           </summary>
+          <SessionInsights result={entry} previous={history.sessions[index + 1] ?? history.previous} />
           <SessionDetails data={entry} />
         </details>
       ))}
@@ -127,13 +130,18 @@ export function ParticipantAccount({ controls }: { controls: AccountControls }) 
   );
 }
 
-export function SaveSession({ result, controls }: { result: SessionResult; controls: AccountControls }) {
+export function SaveSession({ result, controls, assignment }: {
+  result: SessionResult; controls: AccountControls; assignment?: AssignedSet;
+}) {
   const [saving, setSaving] = useState(false);
   const [savedBy, setSavedBy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const user = controls.account?.user;
   if (!controls.account?.configured) return null;
   if (!user) return <button className="save-button" onClick={controls.show}>Sign in to save this session</button>;
+  if (assignment && user.id !== assignment.owner) {
+    return <p role="alert" className="error">Sign back in with the original participant account to submit this set.</p>;
+  }
   if (savedBy === user.id) return (
     <button className="save-button saved" onClick={controls.show}><CircleCheck size={18} /> Saved · View history</button>
   );
@@ -142,7 +150,7 @@ export function SaveSession({ result, controls }: { result: SessionResult; contr
     setSaving(true);
     setError("");
     try {
-      await requestAccount("sessions", "POST", result, id);
+      await requestAccount("sessions", "POST", assignment ? { ...result, assignmentId: assignment.id } : result, id);
       setSavedBy(id);
     } catch (error) {
       if (error instanceof AccountError && error.status === 401) {
@@ -156,9 +164,10 @@ export function SaveSession({ result, controls }: { result: SessionResult; contr
 
   return (
     <>
-      <p className="save-account">Save to {user.email}</p>
+      <p className="save-account">Save to {user.email}{result.measurements && " · Includes rep details"}</p>
+      {assignment && <p className="save-account">Target {assignment.target} reps. Submitting shares this summary{result.measurements && " and rep details"} with <strong>{assignment.reviewer}</strong> and closes the assignment.</p>}
       <button className="save-button" onClick={() => save(user.id)} disabled={saving}>
-        <Bookmark size={17} /> {saving ? "Saving…" : "Save session"}
+        <Bookmark size={17} /> {saving ? "Saving…" : assignment ? "Save and share result" : "Save session"}
       </button>
       {error && <p role="alert" className="error mb-3">{error}</p>}
     </>

@@ -1,4 +1,4 @@
-// Read-only by default. Neither mode sends email or retrieves participant results.
+// Read-only by default. No mode sends email or retrieves participant results.
 const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "");
 const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
 
@@ -30,16 +30,23 @@ async function check() {
     throw new Error("Verify email authentication, new user sign-ups and email confirmation in Supabase Auth.");
   }
   console.log("Email authentication and sign-ups are enabled.");
+  if (process.argv.includes("--gmail")) {
+    const { configureGmail } = await import("./setup-terminal.mjs");
+    await configureGmail(new URL(url).hostname.split(".")[0]);
+    return;
+  }
 
-  const table = await request("/rest/v1/sessions?select=id&limit=0");
-  if (table.response.status === 404) {
-    throw new Error("Sessions table unavailable. Check the Data API and apply the participant sessions migration once.");
+  for (const name of ["sessions", "assignments", "review_links"]) {
+    const table = await request("/rest/v1/" + name + "?select=id&limit=0");
+    if (table.response.status === 404) {
+      throw new Error(`Table ${name} unavailable. Check the Data API and run npm run supabase:setup.`);
+    }
+    if (table.body?.code !== "42501" || ![401, 403].includes(table.response.status)) {
+      throw new Error(`Expected guest access to ${name} to be denied (HTTP ${table.response.status}). Check grants and migrations.`);
+    }
   }
-  if (table.body?.code !== "42501" || ![401, 403].includes(table.response.status)) {
-    throw new Error(`Expected guest table access to be denied (received HTTP ${table.response.status}). Check grants and the migration.`);
-  }
-  console.log("Guest access to the sessions table was denied as expected.");
-  console.log("Sign up and open the latest email link in the same browser. Verify saving and private history separately.");
+  console.log("Guest access to session and assignment tables was denied as expected.");
+  console.log("Sign up and enter the latest email code or open the link in the same browser. Verify saving and private history separately.");
 }
 
 check().catch(error => {

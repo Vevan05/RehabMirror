@@ -1,3 +1,5 @@
+import { fromSessionRow, toSessionRow } from "../src/lib/sessions/storage";
+import { scoreSet } from "../src/lib/analysis/score";
 import { describe, expect, it } from "vitest";
 import { framingCue } from "../src/lib/pose/framing";
 import { assessPose, type PoseFrame } from "../src/lib/pose/tracking";
@@ -88,7 +90,9 @@ describe("squat sessions", () => {
     s.hold(175, 300);
     s.hold(90);
     s.hold(175);
-    expect(s.finish()).toEqual({
+    const result = s.finish();
+    expect(result?.measurements?.repetitions).toHaveLength(2);
+    expect(result).toMatchObject({
       exerciseId: "bodyweight-squat", startedAt: new Date(300).toISOString(),
       endedAt: new Date(9800).toISOString(), activeMs: 2800, reps: 2, interruptions: 0,
       averageRepMs: 1400, averageConfidence: 1,
@@ -152,4 +156,99 @@ describe("squat sessions", () => {
     expect(formatTime(0)).toBe("00:00");
     expect(formatTime(3_601_500)).toBe("60:01");
   });
+});
+
+describe("rep measurements", () => {
+  it("keeps reps across pauses and excludes rests and interrupted attempts", () => {
+    const s = trial();
+    s.arm();
+    s.hold(175);
+    s.hold(90);
+    s.hold(175, 5000);
+    s.hold(120, 500);
+    s.feed(missing, 500);
+    s.hold(175);
+    s.hold(90);
+    s.pause();
+    s.hold(175, 5000);
+    s.arm();
+    s.hold(175);
+    s.hold(90);
+    s.hold(175);
+    const result = s.finish()!;
+    const data = result.measurements!;
+    expect(result).toMatchObject({ reps: 2, interruptions: 1 });
+    expect(data).toMatchObject({ shallow: 0, brief: 0, lowHipTravel: 0, unfinished: 0 });
+    expect(data.repetitions).toHaveLength(2);
+    const [a, b] = data.repetitions;
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ minAngle: 90, maxAngle: 175, hipDropPct: 29, visibilityPct: 100 });
+    expect(a.downMs + a.bottomMs + a.upMs).toBeLessThan(1400);
+    expect(a.bottomMs).toBeGreaterThan(0);
+  });
+
+  it("separates short holds, missing hip travel, depth and finishing mid-rep from minor bends", () => {
+    const s = trial();
+    s.arm();
+    s.hold(175);
+    s.hold(150);
+    s.hold(175);
+    s.hold(90, 50);
+    s.hold(175);
+    s.hold(125);
+    s.hold(175);
+    s.feed(time => {
+      const pose = frame(90, time);
+      for (const i of pose.pose.indices) pose.points[i].y -= 0.145;
+      return pose;
+    }, 700);
+    s.hold(175);
+    s.hold(130, 500);
+    s.hold(90, 100);
+    s.hold(175);
+    s.hold(90);
+    expect(s.finish()).toMatchObject({
+      reps: 0,
+      measurements: { shallow: 1, lowHipTravel: 1, brief: 1, unfinished: 1, repetitions: [] },
+    });
+  });
+
+  it("records one rep when the movement reverses before reaching standing", () => {
+    const s = trial();
+    s.arm();
+    s.hold(175);
+    s.hold(90);
+    s.hold(130);
+    s.hold(85);
+    s.hold(175);
+    const rep = s.finish()!.measurements!.repetitions;
+    expect(rep).toHaveLength(1);
+    expect(rep[0].minAngle).toBe(85);
+    expect(rep[0].bottomMs).toBeGreaterThan(850);
+    expect(rep[0].upMs).toBeGreaterThan(750);
+  });
+});
+
+
+it.each([16, 33, 66, 125])("preserves eight measured reps and their score after storage at %i ms per frame", step => {
+  const session = createSquatSession(0);
+  session.arm(0);
+  let now = 0;
+  const feed = (angle: number) => session.observe(frame(angle, now += step));
+  for (let t = 0; t < 600; t += step) feed(175);
+  for (let i = 0; i < 8; i++) {
+    const ms = i < 6 ? 3200 : 1800;
+    for (let t = 0; t < ms; t += step) feed(132.5 + 42.5 * Math.cos(2 * Math.PI * t / ms));
+    for (let t = 0; t < 700; t += step) feed(175);
+  }
+  session.finish(now);
+  const result = session.snapshot(now).result!;
+  expect(result.reps).toBe(8);
+  expect(result.measurements?.repetitions).toHaveLength(8);
+  const row = toSessionRow(result);
+  expect(row).not.toBeNull();
+  const reopened = fromSessionRow({ ...row!, id: "saved" });
+  expect(reopened.measurements).toEqual(result.measurements);
+  const score = scoreSet(reopened.measurements!)!;
+  expect(score.flags.map(f => f.tempo)).toEqual(["", "", "", "", "", "", "Faster", "Faster"]);
 });

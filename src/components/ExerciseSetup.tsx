@@ -6,7 +6,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Brand from "./Brand";
-import { useAccount } from "../hooks/useAccount";
+import Link from "next/link";
+import type { AssignedSet } from "../lib/assignments";
+import { type AccountControls, useAccount } from "../hooks/useAccount";
 import { ParticipantAccount, SaveSession } from "./ParticipantAccount";
 import { useSquatSession } from "../hooks/useSquatSession";
 import { squatSettings } from "../lib/exercises/squat";
@@ -47,7 +49,7 @@ function SetupGuide() {
           <h3>What does confidence mean?</h3>
           <p>The score shows the lowest visibility estimate among the three joints on the selected leg. A green indicator means that joint is in frame with at least {threshold * 100}% visibility. This measures tracking quality only.</p>
           <h3>What happens to my video?</h3>
-          <p>Your browser processes the video locally. RehabMirror does not record or upload it. Saving a session sends only the summary measurements and timestamps to your account. Stop the camera when you’re finished.</p>
+          <p>Your browser processes the video locally. RehabMirror does not record or upload it. Saving a session sends only timestamps, summary measurements and numeric rep details to your account. Stop the camera when you’re finished.</p>
         </div>
       </dialog>
     </>
@@ -108,8 +110,12 @@ function RepNotice({ reps }: { reps: number }) {
 }
 
 export default function ExerciseSetup() {
-  const { state, start, stop, video, canvas, view, reset, arm, pause } = useSquatSession();
   const account = useAccount();
+  return <Tracker account={account} />;
+}
+
+export function Tracker({ account, assignment }: { account: AccountControls; assignment?: AssignedSet }) {
+  const { state, start, stop, video, canvas, view, reset, arm, pause } = useSquatSession();
   const [overlay, setOverlay] = useState(true);
   const [mirror, setMirror] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -152,15 +158,22 @@ export default function ExerciseSetup() {
       </header>
       {view.result ? (
         <SessionSummary result={view.result} error={state.status === "error" ? state.message : undefined}
-          again={() => { setExpanded(false); stop(); reset(); }}>
-          <SaveSession key={view.result.startedAt} result={view.result} controls={account} />
+          again={assignment ? undefined : () => { setExpanded(false); stop(); reset(); }}>
+          <SaveSession key={view.result.startedAt} result={view.result} controls={account} assignment={assignment} />
         </SessionSummary>
       ) : (
         <main className="wrap">
           <div className="heading flex items-center flex-wrap gap-x-4 gap-y-2">
             <h1>Bodyweight squat</h1>
             <span className="badge flex items-center gap-1.5"><ScanLine size={16} /> Side view</span>
+            {idle && account.account?.user && (
+              <Link className="account-link ml-auto" href="/dashboard">Dashboard →</Link>
+            )}
           </div>
+          {assignment && <div className="assigned-banner">
+            <strong>Assigned by {assignment.reviewer}</strong>
+            <span>Target {assignment.target} reps · {view.reps} completed</span>
+          </div>}
           <div className="workspace">
             <div className="viewer">
               <section aria-label="Camera preview" className="preview">

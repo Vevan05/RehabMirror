@@ -179,8 +179,10 @@ describe("session API", () => {
     const history = await response.json();
     expect(history.more).toBe(true);
     expect(history.sessions).toHaveLength(20);
+    expect(history.previous.id).toBe("20");
     expect(history.sessions[0].averageRepMs).toBeNull();
     expect(history.sessions[10]).toEqual({ ...result, id: "10" });
+    expect(service.mock.calls[1][0]).toContain("participant_id=eq." + user.id);
     expect(service.mock.calls[1][0]).toContain("order=started_at.desc&limit=21&offset=20");
     expect(response.headers.get("cache-control")).toContain("no-store");
   });

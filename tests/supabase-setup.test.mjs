@@ -54,7 +54,7 @@ it("migrates an empty project, preserves default templates and skips an existing
     await expect(setupProject(ref, token, vi.fn())).resolves.toMatchObject({ migrated: false, updatedAuth: false });
     await db.exec("alter table public.sessions disable row level security");
     await expect(setupProject(ref, token, () => true)).rejects.toThrow("matching schema");
-    expect(changes).toEqual(["POST /database/migrations", "PATCH /config/auth"]);
+    expect(changes).toEqual(["POST /database/migrations", "POST /database/migrations", "POST /database/migrations", "PATCH /config/auth"]);
   } finally {
     await db.close();
   }
@@ -71,7 +71,7 @@ it("does not send publishable keys to the management service or expose provider 
 
 it("does not request any writes for matching tables and built-in email links", async () => {
   const service = vi.fn()
-    .mockResolvedValueOnce(Response.json([{ matches_migration: true }]))
+    .mockResolvedValueOnce(Response.json([{ matches_migration: true, assignment_state: "ready", measurement_state: "ready" }]))
     .mockResolvedValueOnce(Response.json({
       external_email_enabled: true, disable_signup: false, mailer_autoconfirm: false,
       mailer_templates_magic_link_content: "{{ .ConfirmationURL }}",
@@ -86,10 +86,10 @@ it("does not request any writes for matching tables and built-in email links", a
 
 it("explains a rejected Auth change without displaying private provider text", async () => {
   vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json([{ matches_migration: true }]))
+    .mockResolvedValueOnce(Response.json([{ matches_migration: true, assignment_state: "ready", measurement_state: "ready" }]))
     .mockResolvedValueOnce(Response.json({ external_email_enabled: true, disable_signup: true }))
     .mockResolvedValueOnce(Response.json({ code: "entitlement_required", message: "private data" }, { status: 400 })));
   await expect(setupProject(ref, token, () => true)).rejects.toThrow(
-    "Supabase PATCH /config/auth failed (HTTP 400). The database check passed. Your project plan restricts this change. Check these settings in Supabase Auth: disable_signup.",
+    "Supabase PATCH /config/auth failed (HTTP 400). Your project plan restricts this change. Check these settings in Supabase Auth: disable_signup.",
   );
 });

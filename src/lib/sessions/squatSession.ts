@@ -1,3 +1,4 @@
+import { createRecorder, maxRecordedReps } from "../analysis/record";
 import { createSquatCounter, emptyStats } from "../exercises/squat";
 import { framingCue } from "../pose/framing";
 import { measureLeg } from "../pose/geometry";
@@ -9,6 +10,7 @@ export type SessionStatus = "setup" | "readying" | "active" | "paused" | "finish
 // Frame timestamps and UI actions share the performance.now() clock.
 export function createSquatSession(timeOrigin: number) {
   let status: SessionStatus = "setup";
+  const recorder = createRecorder();
   let counter = createSquatCounter();
   let stats = emptyStats;
   let cue: string | null = null;
@@ -37,7 +39,7 @@ export function createSquatSession(timeOrigin: number) {
     if (status !== "setup" && status !== "paused") return;
     status = "readying";
     lastFrame = now;
-    counter = createSquatCounter(now);
+    counter = createSquatCounter(now, recorder);
     stats = emptyStats;
     cue = null;
   }
@@ -76,6 +78,7 @@ export function createSquatSession(timeOrigin: number) {
   function pause(now: number) {
     if (status !== "active" && status !== "readying") return;
     if (status === "active") elapsed += Math.max(0, now - segmentStart);
+    recorder.discard();
     bankedReps += stats.reps;
     stats = emptyStats;
     lastFrame = now;
@@ -84,10 +87,12 @@ export function createSquatSession(timeOrigin: number) {
 
   function finish(now: number) {
     if (startTime === null || result) return;
+    const measurements = recorder.finish();
     pause(now);
     const { reps, activeMs, averageRepMs, averageConfidence } = snapshot(now);
     result = {
       exerciseId: "bodyweight-squat",
+      ...(reps <= maxRecordedReps ? { measurements } : {}),
       startedAt: new Date(timeOrigin + startTime).toISOString(),
       endedAt: new Date(timeOrigin + now).toISOString(),
       reps, activeMs, averageRepMs, interruptions, averageConfidence,

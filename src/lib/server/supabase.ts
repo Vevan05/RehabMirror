@@ -40,9 +40,9 @@ export function validWrite(request: NextRequest) {
 type Config = NonNullable<ReturnType<typeof configuration>>;
 
 export async function supabase(config: Config, path: string, token?: string,
-  body?: object, prefer?: string) {
+  body?: object, prefer?: string, method = body ? "POST" : "GET") {
   return fetch(config.url + path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: {
       apikey: config.key,
       ...(token && { Authorization: "Bearer " + token }),
@@ -63,4 +63,23 @@ export async function currentUser(config: Config, token: string) {
   const { id, email } = await response.json();
   if (typeof id !== "string" || typeof email !== "string") return null;
   return { id, email };
+}
+
+// Only the authenticated identity can authorize a request. The header detects
+// stale tabs after an account change and never grants a role.
+export async function withAccount(request: NextRequest, run: (context: {
+  config: Config; token: string; userId: string;
+}) => Promise<NextResponse>) {
+  if (request.method !== "GET" && !validWrite(request)) return failure("Invalid request.", 403);
+  const config = configuration();
+  if (!config) return failure("Accounts are not configured.", 503);
+  const token = request.cookies.get(cookieName)?.value;
+  if (!token) return expired();
+  try {
+    const user = await currentUser(config, token);
+    if (!user || request.headers.get("x-participant") !== user.id) return expired();
+    return await run({ config, token, userId: user.id });
+  } catch {
+    return failure("The account service is unavailable. Please retry.", 503);
+  }
 }

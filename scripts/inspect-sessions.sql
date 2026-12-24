@@ -4,8 +4,40 @@ with tables as (
   from pg_catalog.pg_class c
   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relname in ('sessions', 'exercises')
+), sharing as (
+  select c.oid, c.relname, c.relrowsecurity
+  from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname in ('review_links', 'assignments')
+), attachment as (
+  select a.attrelid, a.attnum from pg_catalog.pg_attribute a join tables t on t.oid = a.attrelid
+  where t.relname = 'sessions' and a.attname = 'assignment_id' and not a.attisdropped
+), measurement_column as (
+  select a.attrelid, a.attnum, a.atttypid from pg_catalog.pg_attribute a join tables t on t.oid = a.attrelid
+  where t.relname = 'sessions' and a.attname = 'measurements' and not a.attisdropped
 )
 select
+  case
+    when not exists (select from measurement_column) then 'missing'
+    when exists (select from measurement_column m
+      where m.atttypid = 'jsonb'::regtype
+        and has_column_privilege('authenticated', m.attrelid, m.attnum, 'INSERT')
+        and has_column_privilege('authenticated', m.attrelid, m.attnum, 'SELECT')
+        and not has_column_privilege('anon', m.attrelid, m.attnum, 'SELECT')
+        and exists (select from pg_catalog.pg_constraint where conrelid = m.attrelid
+          and conname = 'sessions_measurements_v1' and convalidated))
+      then 'ready'
+    else 'partial'
+  end as measurement_state,
+  case
+    when not exists (select from sharing) and not exists (select from attachment) then 'missing'
+    when (select count(*) = 2 from sharing where relrowsecurity
+      and has_table_privilege('authenticated', oid, 'SELECT') and not has_table_privilege('anon', oid, 'SELECT'))
+      and exists (select from attachment where has_column_privilege('authenticated', attrelid, attnum, 'INSERT'))
+      and (select count(*) = 5 from pg_catalog.pg_policies where schemaname = 'public'
+        and tablename in ('review_links', 'assignments') and roles = array['authenticated']::name[])
+      then 'ready'
+    else 'partial'
+  end as assignment_state,
   not exists (select from tables) as empty_schema,
   (select count(*) = 2 from tables where relkind = 'r' and relrowsecurity)
   and (select count(*) = 11 from tables t

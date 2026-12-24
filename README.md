@@ -2,7 +2,7 @@
 
 RehabMirror is a browser-based application that counts bodyweight squats from a side-view webcam feed. It displays joint positions, knee angle, movement phase and active time, then summarizes the completed session.
 
-The application processes video and pose landmarks locally in the browser. It requests no microphone access and uploads no video or landmarks. Guest results stay in memory. Signed-in participants can choose to save individual summaries to a private history.
+The application processes video and pose landmarks locally in the browser. It requests no microphone access and uploads no video or landmarks. Guest results stay in memory. Signed-in participants can save private sets or submit an assigned set to a reviewer they have connected.
 
 ## Requirements
 
@@ -41,17 +41,28 @@ SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 
 ### Manual setup
 
-Alternatively, apply the [participant sessions migration](supabase/migrations/202612200001_participant_sessions.sql) once in the Supabase SQL Editor after reviewing existing tables. In Supabase Auth enable the email provider, sign-ups and email confirmation. Keep the default [email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Under Authentication → URL Configuration, check that the Site URL matches the app origin and add `http://localhost:3000/api/account/callback` to the allowed redirects for local development. Add the corresponding HTTPS callback when deploying.
+Alternatively, review existing tables in the Supabase SQL Editor and apply only the missing migrations in order. The [participant sessions migration](supabase/migrations/20261222102044_participant_sessions.sql) creates private history. The [reviewer assignments migration](supabase/migrations/20261224100949_reviewer_assignments.sql) adds connections and assigned sets. Apply the [session measurements migration](supabase/migrations/20261224113648_session_measurements.sql) last to store rep details. In Supabase Auth enable the email provider, sign-ups and email confirmation. Keep the default [email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Under Authentication → URL Configuration, check that the Site URL matches the app origin and add `http://localhost:3000/api/account/callback` to the allowed redirects for local development. Add the corresponding HTTPS callback when deploying.
+
+### Gmail SMTP and one-time codes
+
+For a small pilot, use a dedicated Gmail account. Participants will see the sender address. This change applies to **all apps on the Supabase project**. Save a copy of any custom sign-in and confirmation templates you want to keep.
+
+1. Enable 2-Step Verification on the sending account and [create a Google App Password](https://myaccount.google.com/apppasswords) for RehabMirror. Check [Google’s eligibility requirements](https://support.google.com/accounts/answer/185833) if this option is missing.
+2. Create a temporary [Supabase personal access token](https://supabase.com/dashboard/account/tokens) scoped to this project with **Auth config** and **Project settings** set to **Read and write**.
+3. Run `npm run supabase:gmail`. Enter the token, Gmail address and 16-character App Password at the hidden terminal prompts. Keep both secrets out of chat, shell commands and environment files. Review the project and sender before typing `yes`.
+4. Revoke the temporary Supabase token. Keep the Gmail App Password active. To rotate it, rerun the command with a new App Password and temporary token.
+
+The command configures [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) at `smtp.gmail.com` on port 587. It replaces the **Magic Link** and **Confirm signup** subjects and templates with [numeric codes](https://supabase.com/docs/guides/auth/auth-email-passwordless). When switching from built-in mail at two messages per hour, it proposes the Supabase dashboard default of 30 per hour. It verifies the saved settings without sending an email. If the template update fails, check Supabase Auth before retrying. The SMTP change may already be active.
 
 ### Verify the hosted project
 
-Run `npm run supabase:check` to repeat the read-only connection checks. Neither command sends an email. With the default Supabase mail service, use the email address of a project team member. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before inviting outside participants.
+Run `npm run supabase:check` to repeat the read-only connection checks. With the default Supabase mail service, use the email address of a project team member. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before inviting outside participants.
 
-If setup previously returned `PATCH /config/auth failed (HTTP 400)`, the database check already passed. Run `npm run supabase:check` first. Only rerun the guided setup if configuration is still needed.
+If `npm run supabase:setup` previously returned `PATCH /config/auth failed (HTTP 400)`, the database check already passed. Run `npm run supabase:check` first. Only rerun the guided setup if configuration is still needed.
 
-Restart the development server if you changed `.env.local`. Select **Sign up** and open the latest email link in the same browser and profile that requested it. If your project sends numeric codes, enter the code in the original tab. Confirm the tracker opens. Complete a set and choose **Save session**. Sign out, sign in again and check that the same result appears once under **History**. Verify with a second account that the first participant’s results remain private.
+Restart the development server if you changed `.env.local`. After Gmail setup, select **Sign up** with a new recipient and enter the latest code in the original tab. If you kept the default templates, open the latest email link in the same browser and profile that requested it. Confirm the tracker opens. Complete a set and choose **Save session**. Sign out, sign in again and check that the same result appears once under **History**. Verify with a second account that the first participant’s results remain private.
 
-No service-role key is needed. The app uses the participant's access token in an HTTP-only cookie. Sign in again when the token expires. Supabase [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) restricts each participant to their own results.
+No service-role key is needed. The app uses the participant's access token in an HTTP-only cookie. Sign in again when the token expires. Supabase [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) limits access to the participant and, for explicitly submitted assignments, the linked reviewer.
 
 ## Usage
 
@@ -78,13 +89,43 @@ The [landing page](http://localhost:3000/) includes an example set. Choose [Sign
 
 Temporary tracking loss leaves the clock running and discards the incomplete movement. Return to standing to resume counting. Unsaved summaries are cleared on restart or reload.
 
+### Understanding the consistency score
+
+After at least three completed reps, the summary shows a score out of 100. Each of the following percentages contributes one third of the score. The app rounds the final average to the nearest whole number.
+
+| Component | Calculation |
+| --- | --- |
+| Depth consistency | Share of completed reps with a minimum knee angle within 10° of the set median |
+| Pace consistency | Share of completed reps with a movement duration within 20% of the set median |
+| Completion | Completed reps divided by completed reps plus detected misses |
+
+A score of 90 or higher is labelled **Very consistent**, 75–89 is **Mostly consistent**, and lower scores are **Variable set**. These are experimental thresholds for comparing recorded movements. A high score does not establish that a movement is appropriate or safe.
+
+To register a missed attempt, the tracker must see a bend reach 140° or less, last at least 300 ms and return to standing without completing the detection sequence. The summary distinguishes missed depth, insufficient detected hip travel and an unconfirmed bottom position. Pauses, lost tracking, confidence and a set stopped during a rep do not lower the score. Short sets still show available observations.
+
+Expand **Rep breakdown** to compare movement times. The three segments show time in the detected descent, bottom and ascent phases, including confirmation delays. Standing rests contribute to average time per rep but stay out of the chart. Expand an individual row for joint angle range, estimated hip drop relative to standing leg length and visibility.
+
+Analysis runs locally without an AI service. Saving includes numeric rep measurements and counts of incomplete attempts. History compares consecutive saved sets. Older sets retain their original totals. Sets above 500 reps retain totals only.
+
+## Assignments and review
+
+The [dashboard](http://localhost:3000/dashboard) is available from the tracker when the camera is off. A signed-in account can participate in one connection and review another. Reviewer access requires the participant to initiate the connection. Display names are chosen by the participant and do not verify professional credentials.
+
+1. **Reviewer** — Open **Dashboard → Reviewer** and copy your reviewer ID. Give it directly to the participant. The ID is your account identifier. Never share a sign-in link, email code or access token.
+2. **Participant** — Open **My assignments**. Enter both display names and the reviewer ID. Confirm the ID with the intended reviewer before choosing **Connect reviewer**.
+3. **Reviewer** — Refresh the dashboard, select the participant, enter a target of 1 to 100 reps and choose **Assign set**. Each assignment represents one bodyweight squat set.
+4. **Participant** — Select **Open set**, complete the exercise and choose **Save and share result**. The target is a reference. Submission records the actual count even when the participant stops early.
+5. **Reviewer** — Refresh or return to the dashboard. Filter by participant and expand the submitted set to compare the actual count with the target and review the consistency score, feedback and individual rep measurements. Comparisons use only prior submissions on the same connection.
+
+Each assignment accepts one saved summary. A session started from the regular tracker stays private. **Disconnect** removes the connection and its assignments, ends reviewer access and keeps the participant’s saved sessions in History.
+
 ## Implementation
 
 RehabMirror uses Next.js, React, TypeScript and Tailwind CSS. A [Web Worker](public/pose-worker.js) runs MediaPipe Pose Landmarker on one frame at a time. The [tracking module](src/lib/pose/tracking.ts) selects a leg using the visibility of its hip, knee and ankle.
 
 The [squat counter](src/lib/exercises/squat.ts) combines a smoothed [knee angle](src/lib/pose/geometry.ts) with vertical hip displacement to distinguish a completed squat from a partial bend. The counter requires a return to standing before it credits a repetition.
 
-The [session controller](src/lib/sessions/squatSession.ts) manages readiness, active time, pauses and interruptions independently of the camera and interface. Its [result](src/lib/sessions/result.ts) contains timestamps and aggregate measurements only.
+The [session controller](src/lib/sessions/squatSession.ts) manages readiness, active time, pauses and interruptions independently of the camera and interface. Its [result](src/lib/sessions/result.ts) includes timestamps, totals and optional versioned rep measurements. The [recorder](src/lib/analysis/record.ts) observes the counter transitions. The [scoring rules](src/lib/analysis/score.ts) and [feedback generator](src/lib/analysis/feedback.ts) produce the same analysis on the summary, history and assignment views.
 
 ## Limitations
 
@@ -107,7 +148,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser test uses `http://localhost:3000` by default. Set `APP_URL` to test another address.
+The walkthrough also covers connecting accounts, assigning a target, submitting a set, reviewing it and disconnecting. The browser test uses `http://localhost:3000` by default. Set `APP_URL` to test another address.
 
 ## Production build
 
@@ -115,3 +156,10 @@ The browser test uses `http://localhost:3000` by default. Set `APP_URL` to test 
 npm run build
 npm start
 ```
+
+## Deployment on Vercel
+
+1. Import the repository as a [Next.js project](https://vercel.com/docs/frameworks/full-stack/nextjs) with the repository root as the project directory. Use the Node.js runtime and the default build command. The build needs outbound access for the MediaPipe model.
+2. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the [production environment](https://vercel.com/docs/environment-variables) before building. Keep management tokens, service-role keys and database passwords out of the deployment. Apply migrations separately from the build.
+3. In Supabase Auth, set the Site URL to the production HTTPS origin and add its exact `/api/account/callback` URL to the [redirect allowlist](https://supabase.com/docs/guides/auth/redirect-urls). Retain the localhost callback if you still develop locally. Configure custom SMTP for users outside the Supabase team.
+4. Open the HTTPS site in separate browser profiles for the reviewer and participant. Verify the [assignment workflow](#assignments-and-review), camera permissions and saved metrics after a reload. Confirm that a private set stays out of the reviewer dashboard and that disconnecting revokes access.

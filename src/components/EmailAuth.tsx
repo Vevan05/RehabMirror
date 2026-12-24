@@ -57,7 +57,7 @@ export default function EmailAuth({ mode, onVerified }: {
     <form onSubmit={submit} method="post" className="account-form">
       {sent ? (
         <>
-          <p role="status">Check <strong>{email}</strong>. Open the latest link in this browser, then return to this tab. If the email contains a code, enter it below.</p>
+          <p role="status">Enter the latest code sent to <strong>{email}</strong>. If you received a link instead, open it in this browser and return here.</p>
           <label>Email code
             <input key="code" name="code" inputMode="numeric" autoComplete="one-time-code"
               pattern="[0-9]{6,10}" required disabled={busy} />
@@ -66,7 +66,7 @@ export default function EmailAuth({ mode, onVerified }: {
       ) : (
         <>
           <p>{signup ? "Create an account to save your sets and review your progress."
-            : "Use the email address you signed up with to access your saved sessions."} We’ll email you a sign-in link or a one-time code.</p>
+            : "Use the email address you signed up with to access your saved sessions."} Check your inbox to verify your email.</p>
           <label>Email address
             <span className="email-input">
               <Mail size={18} />

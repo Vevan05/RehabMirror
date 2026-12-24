@@ -1,3 +1,5 @@
+import SessionInsights from "./SessionInsights";
+import Link from "next/link";
 import { Activity, AlarmClock, Check, RefreshCcw, ScanLine, Timer } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { formatTime, type SessionResult } from "../lib/sessions/result";
@@ -26,7 +28,7 @@ export function SessionDetails({ data }: { data: Measures }) {
 export default function SessionSummary({ result, error, again, children }: {
   result: SessionResult;
   error?: string;
-  again: () => void;
+  again?: () => void;
   children?: React.ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -46,16 +48,19 @@ export default function SessionSummary({ result, error, again, children }: {
           <div><dt>Completed reps</dt><dd>{result.reps}</dd></div>
           <div><dt><AlarmClock size={17} /> Active time</dt><dd>{formatTime(result.activeMs)}</dd></div>
         </dl>
+        <SessionInsights result={result} />
         <SessionDetails data={result} />
         <p className="summary-note">
           {result.reps === 0 ? "No complete reps were detected. " : ""}
-          Active time excludes pauses. Confidence measures how clearly the tracker could see your joints.
+          Average time includes standing rests and excludes pauses. Confidence measures joint visibility.
         </p>
         {children}
-        <button className="start flex items-center justify-center gap-2 w-full" onClick={again}>
+        {again ? <button className="start flex items-center justify-center gap-2 w-full" onClick={again}>
           <RefreshCcw size={18} /> Exercise again
-        </button>
-        <p className="privacy text-center">Camera off · Unsaved results are cleared on restart or reload.</p>
+        </button> : <Link className="start flex items-center justify-center w-full" href="/dashboard">
+          Back to dashboard
+        </Link>}
+        <p className="privacy text-center">Camera off · Leaving this summary clears unsaved results.</p>
       </section>
     </main>
   );

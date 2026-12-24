@@ -21,9 +21,21 @@ export type SquatStats = {
   reps: number;
 };
 
+export type SquatSample = {
+  time: number;
+  phase: SquatPhase;
+  angle: number;
+  drop: number;
+  low: boolean;
+  hipDropped: boolean;
+  confidence: number;
+};
+
+type Observer = { sample: (sample: SquatSample) => void; discard: () => void };
+
 export const emptyStats: SquatStats = { phase: "waiting", angle: null, reps: 0 };
 
-export function createSquatCounter(resetAt = -Infinity) {
+export function createSquatCounter(resetAt = -Infinity, recorder?: Observer) {
   const config = squatSettings;
   let phase: SquatPhase = "waiting";
   let reps = 0;
@@ -35,6 +47,7 @@ export function createSquatCounter(resetAt = -Infinity) {
   let candidateSince: number | null = null;
 
   function interrupt() {
+    recorder?.discard();
     phase = "waiting";
     side = undefined;
     angle = null;
@@ -66,6 +79,7 @@ export function createSquatCounter(resetAt = -Infinity) {
       angle = angle === null ? leg.angle : angle + weight * (leg.angle - angle);
       const upright = angle >= config.upright && leg.angle >= config.upright;
       const low = angle <= config.lowered && leg.angle <= config.lowered;
+      const drop = standingLength ? (leg.hipY - standingHip) / standingLength : 0;
       const hipDropped = leg.hipY - standingHip >= config.minHipDrop * standingLength;
 
       switch (phase) {
@@ -93,6 +107,7 @@ export function createSquatCounter(resetAt = -Infinity) {
           break;
       }
 
+      recorder?.sample({ time: now, phase, angle, drop, low, hipDropped, confidence: frame.pose.confidence });
       if (phase === "standing" && upright) {
         standingHip = leg.hipY;
         standingLength = leg.legLength;

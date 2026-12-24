@@ -9,7 +9,7 @@ import { useAccount } from "../hooks/useAccount";
 const steps = [
   { icon: Camera, title: "Set up your camera", detail: "Turn sideways and step back until your whole body is in view." },
   { icon: PersonStanding, title: "Complete your set", detail: "Watch your knee angle change and see each rep count as you stand back up." },
-  { icon: ChartNoAxesColumn, title: "Review your results", detail: "Check your reps, active time and pace. Sign in to save a set to your history." },
+  { icon: ChartNoAxesColumn, title: "Review your results", detail: "Compare rep timing and depth, see what changed and save your results to history." },
 ];
 
 export default function Home() {
@@ -23,6 +23,7 @@ export default function Home() {
           <nav aria-label="Main">
             <a href="#how">How it works</a>
             {showAuth && <Link href="/login">Sign in</Link>}
+            {account?.user && <Link href="/dashboard">Dashboard</Link>}
             <Link className="start" href={showAuth ? "/signup" : "/tracker"}>
               {showAuth ? "Sign up" : "Open tracker"}
             </Link>
