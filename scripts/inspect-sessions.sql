@@ -14,8 +14,24 @@ with tables as (
 ), measurement_column as (
   select a.attrelid, a.attnum, a.atttypid from pg_catalog.pg_attribute a join tables t on t.oid = a.attrelid
   where t.relname = 'sessions' and a.attname = 'measurements' and not a.attisdropped
+), workout_column as (
+  select a.attrelid, a.attnum, a.atttypid from pg_catalog.pg_attribute a join tables t on t.oid = a.attrelid
+  where t.relname = 'sessions' and a.attname = 'workout_started_at' and not a.attisdropped
+), history as (
+  select oid, relkind, reloptions from pg_catalog.pg_class where oid = to_regclass('public.session_history')
 )
 select
+  case
+    when not exists (select from workout_column) and not exists (select from history) then 'missing'
+    when exists (select from workout_column w where w.atttypid = 'timestamptz'::regtype
+      and has_column_privilege('authenticated', w.attrelid, w.attnum, 'INSERT')
+      and exists (select from pg_catalog.pg_constraint where conrelid = w.attrelid
+        and conname = 'sessions_workout_private' and convalidated))
+      and exists (select from history where relkind = 'v' and 'security_invoker=true' = any(reloptions)
+        and has_table_privilege('authenticated', oid, 'SELECT') and not has_table_privilege('anon', oid, 'SELECT'))
+      then 'ready'
+    else 'partial'
+  end as workout_state,
   case
     when not exists (select from measurement_column) then 'missing'
     when exists (select from measurement_column m

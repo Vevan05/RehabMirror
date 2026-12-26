@@ -25,7 +25,9 @@ export function SessionDetails({ data }: { data: Measures }) {
   );
 }
 
-export default function SessionSummary({ result, error, again, children }: {
+export default function SessionSummary({ result, error, again, children, saved, canLeave }: {
+  saved?: boolean;
+  canLeave?: () => boolean;
   result: SessionResult;
   error?: string;
   again?: () => void;
@@ -57,10 +59,11 @@ export default function SessionSummary({ result, error, again, children }: {
         {children}
         {again ? <button className="start flex items-center justify-center gap-2 w-full" onClick={again}>
           <RefreshCcw size={18} /> Exercise again
-        </button> : <Link className="start flex items-center justify-center w-full" href="/dashboard">
+        </button> : <Link className="start flex items-center justify-center w-full" href="/dashboard"
+          onNavigate={event => { if (canLeave && !canLeave()) event.preventDefault(); }}>
           Back to dashboard
         </Link>}
-        <p className="privacy text-center">Camera off · Leaving this summary clears unsaved results.</p>
+        <p className="privacy text-center">Camera off · {saved ? "Saved to history." : "Leaving this summary clears unsaved results."}</p>
       </section>
     </main>
   );

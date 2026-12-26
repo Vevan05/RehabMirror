@@ -10,6 +10,7 @@ import SessionControls from "../src/components/SessionControls";
 import SessionSummary from "../src/components/SessionSummary";
 import { ParticipantAccount, SaveSession } from "../src/components/ParticipantAccount";
 import type { AccountControls } from "../src/hooks/useAccount";
+import { createWorkout } from "../src/lib/sessions/workout";
 import { createSquatSession } from "../src/lib/sessions/squatSession";
 
 it("offers saving only when configured and shows the destination account before saving", () => {
@@ -30,12 +31,19 @@ it("offers saving only when configured and shows the destination account before 
   expect(header()).toContain("Session history");
   expect(save()).toContain("Save to a@example.test");
   expect(save()).toContain("Save session");
+  const workout = renderToStaticMarkup(createElement(SaveSession, { sets: [result], controls }));
+  expect(workout).toContain("Save workout");
+  expect(workout).toContain("one private workout with set details");
+  expect(workout).not.toContain("share result");
 });
 
 it("offers signup, login and guest access without starting the camera on the landing page", () => {
   const html = renderToStaticMarkup(createElement(Home));
   for (const href of ["/login", "/signup", "/tracker", "#how"]) expect(html).toContain(`href="${href}"`);
-  expect(html).toContain("Tracker preview");
+  for (const label of ["Webcam exercise tracker", "you move", "bodyweight squats", "Show tracking guide",
+    "Art by Clker-Free-Vector-Images", "/artwork/runner", "Silhouette of a runner in full stride", "Sample session",
+    "Rep breakdown", "Reps 7 and 8 were faster", 'href="#sample"']) expect(html).toContain(label);
+  expect(html).not.toContain("/artwork/squat");
   expect(html).not.toContain("<video");
 });
 
@@ -46,6 +54,7 @@ it.each([
   const html = renderToStaticMarkup(createElement(page));
   expect(html).toContain(label);
   expect(html).toContain(action);
+  expect(html).toContain("/artwork/squat");
   expect(html).toContain('type="email"');
   expect(html).toContain('href="/tracker"');
   expect(html).not.toContain("<video");
@@ -57,6 +66,7 @@ it("renders setup separately from the session before browser APIs are available"
     "Camera setup", "Pose tracking", "Hip", "Knee", "Ankle"]) {
     expect(html).toContain(label);
   }
+  expect(html).toContain("/squat.svg");
   expect(html).not.toContain("autoplay");
   expect(html).not.toContain("Reset set");
 });
@@ -89,7 +99,7 @@ it.each([
   ["paused", true, "Resume", "Finish session"],
   ["readying", true, "Cancel", "Finish session"],
 ] as const)("offers the correct controls for %s with started=%s", (status, started, primary, secondary) => {
-  const view = { ...createSquatSession(0).snapshot(0), status, started };
+  const view = { ...createWorkout(() => createSquatSession(0), null).snapshot(0), status, started };
   const html = renderToStaticMarkup(createElement(SessionControls, {
     camera: "live", view, start() {}, stop() {}, arm() {}, pause() {},
     overlay: true, mirror: true, toggleOverlay() {}, toggleMirror() {},
