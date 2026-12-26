@@ -4,6 +4,7 @@ const migrations = [
   ["participant_sessions", new URL("../supabase/migrations/20261222102044_participant_sessions.sql", import.meta.url)],
   ["reviewer_assignments", new URL("../supabase/migrations/20261224100949_reviewer_assignments.sql", import.meta.url)],
   ["session_measurements", new URL("../supabase/migrations/20261224113648_session_measurements.sql", import.meta.url)],
+  ["workout_history", new URL("../supabase/migrations/20261226103307_workout_history.sql", import.meta.url)],
 ];
 const inspection = new URL("./inspect-sessions.sql", import.meta.url);
 
@@ -55,7 +56,10 @@ export async function setupProject(ref, token, confirm) {
   async function appliedCount() {
     const rows = await manage("/database/query/read-only", "POST", { query });
     const state = rows?.[0];
-    if (state?.measurement_state === "ready" && state.matches_migration && state.assignment_state === "ready") return 3;
+    const measured = state?.measurement_state === "ready" && state.matches_migration && state.assignment_state === "ready";
+    if (measured && state.workout_state === "ready") return 4;
+    if (state?.workout_state !== "missing") throw new Error("Could not confirm a matching schema for workout history.");
+    if (measured) return 3;
     if (state?.measurement_state !== "missing") throw new Error("Could not confirm a matching schema for session measurements.");
     if (state?.empty_schema === true && state.assignment_state === "missing") return 0;
     if (state?.matches_migration === true && state.assignment_state === "missing") return 1;

@@ -145,6 +145,35 @@ describe("participant authentication", () => {
 });
 
 describe("session API", () => {
+  const second = { ...result, startedAt: "2026-12-20T10:02:00.000Z", endedAt: "2026-12-20T10:03:00.000Z" };
+  it("saves a workout as one private, retryable batch of sanitized sets", async () => {
+    service.mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(new Response(null, { status: 201 }));
+    const saved = await sessions.POST(request("sessions", "POST", {
+      sets: [{ ...result, participant_id: "other", landmarks: [1] }, { ...second, assignment_id: "other" }],
+    }));
+    expect(saved.ok).toBe(true);
+    expect(service).toHaveBeenCalledTimes(2);
+    const [url, options] = service.mock.calls[1];
+    expect(url).toContain("on_conflict=participant_id,started_at,exercise_id");
+    expect(options?.headers).toMatchObject({ Prefer: "resolution=ignore-duplicates,return=minimal" });
+    expect(JSON.parse(String(options?.body))).toEqual([result, second].map(set => ({
+      ...toSessionRow(set), workout_started_at: result.startedAt, measurements: null,
+    })));
+  });
+
+  it("rejects the entire workout before storage for invalid, overlapping or assigned sets", async () => {
+    for (const body of [
+      { sets: [] }, { sets: [result, null] }, { sets: [result, result] },
+      { sets: [result, { ...second, reps: -1 }] }, { sets: [second, result] },
+      { sets: [{ ...result, assignmentId: "task" }] }, { sets: [result], assignmentId: "task" },
+      { sets: Array(11).fill(result) },
+    ]) {
+      service.mockResolvedValueOnce(Response.json(user));
+      expect((await sessions.POST(request("sessions", "POST", body))).status).toBe(400);
+    }
+    expect(service.mock.calls.every(([url]) => String(url).endsWith("/auth/v1/user"))).toBe(true);
+  });
+
   it("refuses missing, expired or switched accounts before accessing storage", async () => {
     expect((await sessions.GET(request("sessions", "GET", undefined, { cookie: "" }))).status).toBe(401);
     service.mockResolvedValueOnce(new Response(null, { status: 401 }))
@@ -172,9 +201,25 @@ describe("session API", () => {
     });
   });
 
+  it("returns a whole workout at a page boundary and keeps a single free session separate", async () => {
+    const sets = [0, 1, 2].map(index => ({ ...toSessionRow(result), id: "set" + index, reps: 3, active_ms: 12000 }));
+    const free = { planned: false, sets: [{ ...toSessionRow(result), id: "free" }] };
+    const rows = [...Array(19).fill(free), { planned: true, sets }, free];
+    service.mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(rows));
+    const response = await sessions.GET(request("sessions?page=0"));
+    const history = await response.json();
+    expect(service.mock.calls[1][0]).toContain("/rest/v1/session_history?");
+    expect(history.sessions).toHaveLength(20);
+    expect(history.sessions.at(-1)).toMatchObject({
+      id: "set0", activeMs: 36000, reps: 9, sets: [{ id: "set0" }, { id: "set1" }, { id: "set2" }],
+    });
+    expect(history.previous).toEqual({ ...result, id: "free" });
+    expect(history.more).toBe(true);
+  });
+
   it("reopens saved measurements in newest-first pages and derives pace on read", async () => {
     const rows = Array.from({ length: 21 }, (_, id) => ({ ...toSessionRow(result), id: String(id), reps: id }));
-    service.mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(rows));
+    service.mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(rows.map(set => ({ planned: false, sets: [set] }))));
     const response = await sessions.GET(request("sessions?page=1"));
     const history = await response.json();
     expect(history.more).toBe(true);

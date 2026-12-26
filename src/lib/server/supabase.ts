@@ -1,19 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { readConfiguration } from "./configuration.mjs";
+
 export const cookieName = "rehab_access";
 
 export function configuration() {
-  const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "");
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!url || !key?.startsWith("sb_publishable_")) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.origin !== url || (parsed.protocol !== "https:" &&
-        !["http://localhost", "http://127.0.0.1"].includes(parsed.protocol + "//" + parsed.hostname))) return null;
-    return { url, key };
-  } catch {
-    return null;
-  }
+  return readConfiguration(process.env);
 }
 
 export function reply(data: unknown, status = 200) {

@@ -9,7 +9,7 @@ function Score({ rating }: { rating: NonNullable<Rating> }) {
   return (
     <>
       <div className={styles.overview}>
-        <div className={styles.ring} style={{ background: "conic-gradient(#285bf4 " + rating.score + "%, #e2eaf8 0)" }}>
+        <div className={styles.ring} style={{ background: "conic-gradient(var(--accent) " + rating.score + "%, #303d36 0)" }}>
           <div><strong>{rating.score}</strong> / 100</div>
         </div>
         <div>

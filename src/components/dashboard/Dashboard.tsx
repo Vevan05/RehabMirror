@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw } from "lucide-react";
+import { ArrowUpRight, RefreshCw, LayoutGrid, Users } from "lucide-react";
 import Brand from "../Brand";
 import { ParticipantAccount } from "../ParticipantAccount";
 import { AccountError, accountMessage, requestAccount, useAccount, type AccountControls } from "../../hooks/useAccount";
 import type { ReviewLink } from "../../lib/assignments";
 import Connections from "./Connections";
+import ActivityOverview from "./ActivityOverview";
 import AssignmentList from "./AssignmentList";
 
 function Workspace({ id, expire }: { id: string; expire: AccountControls["expire"] }) {
@@ -78,11 +79,12 @@ function Workspace({ id, expire }: { id: string; expire: AccountControls["expire
   return (
     <>
       <div className="dash-tools">
+        <h1>Dashboard</h1>
         <div role="group" aria-label="Dashboard view">
           {["My assignments", "Reviewer"].map((title, i) => (
             <button key={title} aria-pressed={reviewing === !!i} disabled={busy} onClick={() => {
               setReviewing(i === 1); setNotice(""); if (links) setError("");
-            }}>{title}</button>
+            }}>{i ? <Users size={16} /> : <LayoutGrid size={16} />}{title}</button>
           ))}
         </div>
         {reviewing && connections.length > 0 && <select aria-label="Filter by participant" value={selected}
@@ -96,11 +98,14 @@ function Workspace({ id, expire }: { id: string; expire: AccountControls["expire
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p role="status" className="dash-notice">{notice}</p>}
-      {links ? <div className="workspace">
-        <AssignmentList links={shown} reviewing={reviewing} />
-        <Connections key={String(reviewing)} reviewing={reviewing} links={connections} id={id}
-          selected={selected} select={select} update={update} busy={busy} />
-      </div> : !error && <p role="status">Loading assignments…</p>}
+      {links ? <>
+        <ActivityOverview links={shown} reviewing={reviewing} id={id} revision={revision} expire={expire} />
+        <div className="workspace">
+          <AssignmentList key={reviewing ? selected || "reviewer" : "participant"} links={shown} reviewing={reviewing} />
+          <Connections key={String(reviewing)} reviewing={reviewing} links={connections} id={id}
+            selected={selected} select={select} update={update} busy={busy} />
+        </div>
+      </> : !error && <p role="status">Loading assignments…</p>}
     </>
   );
 }
@@ -114,15 +119,15 @@ export default function Dashboard() {
         <div className="wrap flex items-center justify-between">
           <Brand />
           <div className="header-actions">
-            <Link className="help" href="/tracker">Tracker</Link>
             <ParticipantAccount controls={controls} />
+            <Link className="start dash-tracker" href="/tracker">Tracker <ArrowUpRight size={17} /></Link>
           </div>
         </div>
       </header>
       <main className="dashboard wrap">
-        <h1>Dashboard</h1>
         {user ? <Workspace key={user.id} id={user.id} expire={controls.expire} /> :
-          <section className="panel">
+          <section className="panel dashboard-login">
+            <h1>Dashboard</h1>
             {!controls.account ? <p>Checking account…</p> : controls.account.configured ? <>
               <p>{controls.message || "Sign in to connect with a reviewer or assign squat sets."}</p>
               <button className="account-link mt-3" onClick={controls.show}>Sign in to the dashboard</button>

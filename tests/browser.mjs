@@ -32,12 +32,22 @@ try {
   await page.route("**/api/sessions*", route => {
     assert(signedIn);
     if (route.request().method() === "POST") {
-      history.push({ ...route.request().postDataJSON(), id: "test-set" });
+      const submitted = route.request().postDataJSON();
+      const id = "test-set-" + history.length;
+      const sets = submitted.sets;
+      history.push(sets ? {
+        id, sets, startedAt: sets[0].startedAt,
+        reps: sets.reduce((sum, set) => sum + set.reps, 0),
+        activeMs: sets.reduce((sum, set) => sum + set.activeMs, 0),
+      } : { ...submitted, id });
       return route.fulfill({ json: { saved: true } });
     }
     return route.fulfill({ json: { sessions: history, more: false } });
   });
-  await page.goto(url);
+  const landing = await page.goto(url);
+  assert.equal(landing.status(), 200);
+  assert.match(landing.headers()["permissions-policy"], /camera=\(self\)/);
+  assert.equal(landing.headers()["x-content-type-options"], "nosniff");
   const button = name => page.getByRole("button", { name, exact: true });
   const link = name => page.getByRole("link", { name, exact: true });
   async function verifyEmail(action) {
@@ -51,6 +61,16 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.equal(await page.locator("video").count(), 0);
   }
+  await link("Privacy").focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Privacy and data" }).waitFor();
+  await link("Back to home").click();
+  await button("Tracking guide").click();
+  await page.locator('.tracker-preview img[src="/squat.svg"]').waitFor();
+  await button("Tracking guide").click();
+  await page.getByRole("img", { name: "Silhouette of a runner in full stride" }).waitFor();
+  await page.locator("#sample").getByText("Rep breakdown", { exact: true }).click();
+  await page.locator("#sample").getByText("Rep 8", { exact: true }).waitFor();
   await link("Sign in").click();
   await page.waitForURL("**/login");
   await button("Send sign-in email").waitFor();
@@ -179,6 +199,13 @@ try {
     await page.setViewportSize({ width, height: 850 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  let warned = false;
+  page.once("dialog", async dialog => {
+    warned = dialog.type() === "confirm" && dialog.message().includes("unsaved results");
+    await dialog.dismiss();
+  });
+  await button("Exercise again").click();
+  assert(warned);
   await button("Sign in to save this session").click();
   await verifyEmail("Send sign-in email");
   await button("Save session").waitFor();
@@ -197,6 +224,45 @@ try {
   await button("History").click();
   await page.locator(".saved-session > summary").waitFor();
   await button("Close account").click();
+
+  // Start a planned workout, skip rest and verify automatic finish and explicit saving.
+  await button("Plan workout").click();
+  await page.getByLabel("Sets", { exact: true }).fill("2");
+  await page.getByLabel("Reps per set").fill("1");
+  await page.getByLabel("Rest (sec)").fill("60");
+  await button("Start camera").click();
+  await button("Start workout").click();
+  const workoutTrack = await page.locator("video").evaluateHandle(video => video.srcObject.getVideoTracks()[0]);
+  for (let i = 0; i < 2; i++) {
+    await metrics.getByText("Standing", { exact: true }).waitFor();
+    await bend(true);
+    await metrics.getByText("Lowered", { exact: true }).waitFor();
+    await bend(false);
+    if (i === 0) await button("Skip rest").click();
+  }
+  await page.getByRole("heading", { name: "Workout summary" }).waitFor();
+  await page.getByText(/Goal reached/).waitFor();
+  assert.equal(await workoutTrack.evaluate(track => track.readyState), "ended");
+  assert.equal(history.length, 1);
+  await button("Save workout").click();
+  await button("Saved · View history").waitFor();
+  assert.equal(history.length, 2);
+  assert.deepEqual(history[1].sets.map(entry => entry.reps), [1, 1]);
+  await button("Saved · View history").click();
+  const workout = page.locator(".saved-session").filter({ hasText: "Squat workout" });
+  await workout.locator(":scope > summary").click();
+  assert.equal(await page.locator(".saved-session").count(), 2);
+  await workout.getByText("Set comparison").waitFor();
+  await workout.getByText("Set 2 details").click();
+  await workout.getByText("Average confidence").last().waitFor();
+  const downloaded = page.waitForEvent("download");
+  await workout.getByRole("button", { name: "Download results" }).click();
+  const file = await downloaded;
+  assert.match(file.suggestedFilename(), /^RehabMirror-workout-.*\.json$/);
+  await file.delete();
+  await button("Close account").click();
+  await button("Exercise again").click();
+  await button("Free set").click();
 
   // Exercise both roles with isolated responses. No real accounts or results are modified.
   const participant = user.id;
@@ -231,6 +297,9 @@ try {
     return json({ links: connected ? [{ ...pair, role }] : [] });
   });
   await link("Dashboard →").click();
+  await button("Time").click();
+  assert.equal(await button("Time").getAttribute("aria-pressed"), "true");
+  await button("Reps").click();
   await page.getByLabel("Your display name").fill("Sky");
   await page.getByLabel("Reviewer name").fill("Robin");
   await page.getByLabel("Reviewer ID", { exact: true }).fill(reviewer);
@@ -243,9 +312,13 @@ try {
   await page.getByLabel("Target reps").fill("1");
   await button("Assign set").click();
   await page.getByText("Pending", { exact: true }).waitFor();
+  await page.getByLabel("Filter by status").selectOption("Submitted");
+  await page.getByText("No submitted sets.").waitFor();
+  await page.getByLabel("Filter by status").selectOption("All");
   user.id = participant;
   await page.reload();
   await link("Open set").click();
+  assert.equal(await button("Plan workout").count(), 0);
   await button("Start camera").click();
   await button("Start session").click();
   await metrics.getByText("Standing", { exact: true }).waitFor();
@@ -288,8 +361,12 @@ try {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
   });
   await button("Start camera").click();
-  await page.getByRole("alert").waitFor();
-  assert.match(await page.getByRole("alert").innerText(), /blocked/);
+  const cameraError = page.getByRole("region", { name: "Camera preview", exact: true }).getByRole("alert");
+  await cameraError.waitFor({ state: "visible" });
+  assert.match(await cameraError.innerText(), /Camera access was blocked\./);
+  const missing = await page.goto(new URL("/missing-test-route", url).href);
+  assert.equal(missing.status(), 404);
+  await page.getByRole("heading", { name: "Page not found" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

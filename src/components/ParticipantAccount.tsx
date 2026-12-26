@@ -1,3 +1,4 @@
+import DownloadResults from "./DownloadResults";
 import SessionInsights from "./SessionInsights";
 import type { AssignedSet } from "../lib/assignments";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,9 @@ import {
   AccountError, accountMessage, requestAccount, type AccountControls, type Participant,
 } from "../hooks/useAccount";
 import EmailAuth, { type AuthMode } from "./EmailAuth";
-import type { SavedSession } from "../lib/sessions/storage";
+import { compareSets } from "../lib/analysis/workout";
+import { WorkoutBreakdown } from "./WorkoutSummary";
+import type { HistoryEntry } from "../lib/sessions/storage";
 import { formatTime, type SessionResult } from "../lib/sessions/result";
 import { SessionDetails } from "./SessionSummary";
 
@@ -26,7 +29,33 @@ function InlineAuth({ controls }: { controls: AccountControls }) {
   );
 }
 
-type HistoryPage = { sessions: SavedSession[]; previous?: SavedSession | null; more: boolean };
+type HistoryPage = { sessions: HistoryEntry[]; previous?: HistoryEntry | null; more: boolean };
+
+export function HistoryItem({ entry, previous }: { entry: HistoryEntry; previous?: HistoryEntry | null }) {
+  const priorSet = previous && "sets" in previous ? previous.sets.at(-1) : previous;
+  return (
+    <details className="saved-session">
+      <summary>
+        <div>
+          <strong>{"sets" in entry ? "Squat workout" : "Bodyweight squat"}</strong>
+          {"sets" in entry && <small> · {entry.sets.length} {entry.sets.length === 1 ? "set" : "sets"}</small>}
+          <time dateTime={entry.startedAt}>{new Date(entry.startedAt).toLocaleString(undefined, {
+            dateStyle: "medium", timeStyle: "short",
+          })}</time>
+        </div>
+        <span>{entry.reps} {entry.reps === 1 ? "rep" : "reps"} · {formatTime(entry.activeMs)}</span>
+        <ChevronDown size={16} />
+      </summary>
+      {"sets" in entry ? <WorkoutBreakdown review={compareSets(entry.sets)} /> : (
+        <>
+          <SessionInsights result={entry} previous={priorSet} />
+          <SessionDetails data={entry} />
+        </>
+      )}
+      <DownloadResults entry={entry} />
+    </details>
+  );
+}
 
 function HistoryList({ user, controls }: { user: Participant; controls: AccountControls }) {
   const [page, setPage] = useState(0);
@@ -77,24 +106,11 @@ function HistoryList({ user, controls }: { user: Participant; controls: AccountC
       {!history && !error && <p role="status">Loading history…</p>}
       {history?.sessions.length === 0 && <p>No saved sessions yet. Choose Save session after a set to add it here.</p>}
       {history?.sessions.map((entry, index) => (
-        <details className="saved-session" key={entry.id}>
-          <summary>
-            <div>
-              <strong>Bodyweight squat</strong>
-              <time dateTime={entry.startedAt}>{new Date(entry.startedAt).toLocaleString(undefined, {
-                dateStyle: "medium", timeStyle: "short",
-              })}</time>
-            </div>
-            <span>{entry.reps} reps · {formatTime(entry.activeMs)}</span>
-            <ChevronDown size={16} />
-          </summary>
-          <SessionInsights result={entry} previous={history.sessions[index + 1] ?? history.previous} />
-          <SessionDetails data={entry} />
-        </details>
+        <HistoryItem key={entry.id} entry={entry} previous={history.sessions[index + 1] ?? history.previous} />
       ))}
       <div className="flex justify-between mt-4">
-        {page > 0 && <button className="account-link" onClick={() => load(page - 1)}>Newer sets</button>}
-        {history?.more && <button className="account-link ml-auto" onClick={() => load(page + 1)}>Older sets</button>}
+        {page > 0 && <button className="account-link" onClick={() => load(page - 1)}>Newer entries</button>}
+        {history?.more && <button className="account-link ml-auto" onClick={() => load(page + 1)}>Older entries</button>}
       </div>
     </>
   );
@@ -130,15 +146,18 @@ export function ParticipantAccount({ controls }: { controls: AccountControls }) 
   );
 }
 
-export function SaveSession({ result, controls, assignment }: {
-  result: SessionResult; controls: AccountControls; assignment?: AssignedSet;
-}) {
+type SaveProps = { controls: AccountControls; onSaved?: () => void } & (
+  | { result: SessionResult; assignment?: AssignedSet; sets?: never }
+  | { sets: readonly SessionResult[]; result?: never; assignment?: never }
+);
+
+export function SaveSession({ result, controls, assignment, sets, onSaved }: SaveProps) {
   const [saving, setSaving] = useState(false);
   const [savedBy, setSavedBy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const user = controls.account?.user;
   if (!controls.account?.configured) return null;
-  if (!user) return <button className="save-button" onClick={controls.show}>Sign in to save this session</button>;
+  if (!user) return <button className="save-button" onClick={controls.show}>Sign in to save this {sets ? "workout" : "session"}</button>;
   if (assignment && user.id !== assignment.owner) {
     return <p role="alert" className="error">Sign back in with the original participant account to submit this set.</p>;
   }
@@ -150,8 +169,10 @@ export function SaveSession({ result, controls, assignment }: {
     setSaving(true);
     setError("");
     try {
-      await requestAccount("sessions", "POST", assignment ? { ...result, assignmentId: assignment.id } : result, id);
+      const body = sets ? { sets } : assignment ? { ...result, assignmentId: assignment.id } : result;
+      await requestAccount("sessions", "POST", body, id);
       setSavedBy(id);
+      onSaved?.();
     } catch (error) {
       if (error instanceof AccountError && error.status === 401) {
         controls.expire();
@@ -164,10 +185,10 @@ export function SaveSession({ result, controls, assignment }: {
 
   return (
     <>
-      <p className="save-account">Save to {user.email}{result.measurements && " · Includes rep details"}</p>
+      <p className="save-account">Save to {user.email}{sets ? " · Saved as one private workout with set details" : result.measurements && " · Includes rep details"}</p>
       {assignment && <p className="save-account">Target {assignment.target} reps. Submitting shares this summary{result.measurements && " and rep details"} with <strong>{assignment.reviewer}</strong> and closes the assignment.</p>}
       <button className="save-button" onClick={() => save(user.id)} disabled={saving}>
-        <Bookmark size={17} /> {saving ? "Saving…" : assignment ? "Save and share result" : "Save session"}
+        <Bookmark size={17} /> {saving ? "Saving…" : assignment ? "Save and share result" : sets ? "Save workout" : "Save session"}
       </button>
       {error && <p role="alert" className="error mb-3">{error}</p>}
     </>

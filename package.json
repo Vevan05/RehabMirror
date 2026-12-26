@@ -14,8 +14,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "smoke": "node scripts/check-deployment.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

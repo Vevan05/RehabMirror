@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { SavedSession } from "../../lib/sessions/storage";
 import SessionInsights from "../SessionInsights";
 import Link from "next/link";
@@ -14,7 +15,8 @@ export default function AssignmentList({ links, reviewing }: { links: ReviewLink
   const items = links.flatMap(link => link.assignments.map(task => ({ link, task })))
     .sort((a, b) => Number(!!a.task.result) - Number(!!b.task.result) ||
       Date.parse(b.task.createdAt) - Date.parse(a.task.createdAt));
-  const completed = items.filter(({ task }) => task.result);
+  const [filter, setFilter] = useState("All");
+  const filtered = items.filter(({ task }) => filter === "All" || (filter === "Submitted") === !!task.result);
   // Compare submissions by session time within the same connection only.
   const previous = new Map<string, SavedSession>();
   for (const link of links) {
@@ -22,16 +24,17 @@ export default function AssignmentList({ links, reviewing }: { links: ReviewLink
       .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
     for (let i = 1; i < sets.length; i++) previous.set(sets[i].id, sets[i - 1]);
   }
-  const reps = completed.reduce((sum, { task }) => sum + (task.result?.reps ?? 0), 0);
-
   return (
     <section className="assignment-feed" aria-label="Squat assignments">
-      <dl className="dashboard-stats">
-        <div><dt>Pending sets</dt><dd>{items.length - completed.length}</dd></div>
-        <div><dt>Sets submitted</dt><dd>{completed.length}</dd></div>
-        <div><dt>Total reps</dt><dd>{reps}</dd></div>
-      </dl>
-      <h2>Assignments</h2>
+      <div className="dash-row">
+        <h2>Assignments</h2>
+        {items.length > 0 && <select value={filter} aria-label="Filter by status" onChange={e => setFilter(e.target.value)}>
+          <option value="All">All statuses</option>
+          <option value="Pending">Pending sets</option>
+          <option value="Submitted">Submitted sets</option>
+        </select>}
+      </div>
+      {items.length > 0 && !filtered.length && <p className="panel">No {filter.toLowerCase()} sets.</p>}
       {!items.length && <div className="panel empty-sets">
         <ClipboardList size={32} />
         <h3>No assignments yet</h3>
@@ -39,7 +42,7 @@ export default function AssignmentList({ links, reviewing }: { links: ReviewLink
           : "Sets from your reviewer will appear here. You can also track a private set anytime."}</p>
         {!reviewing && <Link className="account-link" href="/tracker">Open private tracker →</Link>}
       </div>}
-      {items.map(({ link, task }) => (
+      {filtered.map(({ link, task }) => (
         <article key={task.id} className="panel task">
           <div className="task-line">
             <span className={task.result ? "submitted" : "waiting"}>

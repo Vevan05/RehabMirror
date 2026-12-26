@@ -1,5 +1,6 @@
 import { readMeasurements } from "../analysis/validate";
 import type { SessionResult } from "./result";
+import { maxSets, maxTarget } from "./workout";
 
 export const sessionFields = "id,exercise_id,started_at,ended_at,active_ms,reps,interruptions,average_confidence,measurements";
 
@@ -37,6 +38,24 @@ export function toSessionRow(input: unknown) {
 
 type SessionRow = NonNullable<ReturnType<typeof toSessionRow>> & { id: string };
 
+// A personal workout is one private batch. Reject the entire submission if
+// any set is invalid, overlaps another set or requests reviewer access.
+export function toWorkoutRows(sets: unknown) {
+  if (!Array.isArray(sets) || !sets.length || sets.length > maxSets) return null;
+  const rows = [];
+  let workoutStart: string | undefined;
+  let previous: ReturnType<typeof toSessionRow> = null;
+  for (const set of sets) {
+    const row = toSessionRow(set);
+    if (!row || row.reps > maxTarget || set.assignmentId !== undefined ||
+        (previous && (row.started_at < previous.ended_at || row.started_at === previous.started_at))) return null;
+    previous = row;
+    workoutStart ??= row.started_at;
+    rows.push({ ...row, workout_started_at: workoutStart, measurements: row.measurements ?? null });
+  }
+  return rows;
+}
+
 export function fromSessionRow(row: SessionRow): SavedSession {
   const measurements = readMeasurements(row.measurements, row.reps, row.active_ms);
   return {
@@ -45,5 +64,22 @@ export function fromSessionRow(row: SessionRow): SavedSession {
     activeMs: row.active_ms, reps: row.reps, interruptions: row.interruptions,
     averageConfidence: row.average_confidence,
     averageRepMs: row.reps === 0 ? null : row.active_ms / row.reps,
+  };
+}
+
+export type SavedWorkout = Pick<SavedSession, "id" | "startedAt" | "activeMs" | "reps"> & {
+  sets: SavedSession[];
+};
+
+export type HistoryEntry = SavedSession | SavedWorkout;
+
+export function fromHistoryRow(row: { planned: boolean; sets: SessionRow[] }): HistoryEntry {
+  const sets = row.sets.map(fromSessionRow);
+  const first = sets[0];
+  if (!row.planned) return first;
+  return {
+    id: first.id, startedAt: first.startedAt, sets,
+    reps: sets.reduce((sum, set) => sum + set.reps, 0),
+    activeMs: sets.reduce((sum, set) => sum + set.activeMs, 0),
   };
 }
