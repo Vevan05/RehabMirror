@@ -361,8 +361,9 @@ try {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
   });
   await button("Start camera").click();
-  await page.getByRole("alert").waitFor();
-  assert.match(await page.getByRole("alert").innerText(), /blocked/);
+  const cameraError = page.getByRole("region", { name: "Camera preview", exact: true }).getByRole("alert");
+  await cameraError.waitFor({ state: "visible" });
+  assert.match(await cameraError.innerText(), /Camera access was blocked\./);
   const missing = await page.goto(new URL("/missing-test-route", url).href);
   assert.equal(missing.status(), 404);
   await page.getByRole("heading", { name: "Page not found" }).waitFor();
